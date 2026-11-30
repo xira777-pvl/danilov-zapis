@@ -115,6 +115,41 @@ VISIT_SELECT = ["ID", "TITLE", "CONTACT_ID", "STAGE_ID", "STAGE_SEMANTIC_ID", "C
 SLOT_SELECT = ["ID", "STAGE_SEMANTIC_ID", F_VISIT, F_HOURS]
 NO_TIME = "время не указано"
 
+# Par-masters and their pay per visit (docs/plans/2026-11-29-master-pay-reports.md). The same rules
+# live in Каменка `crm_sync.py` (MASTERS, PAY_STAGES, SALARIED, MASTER_FROM): change both together.
+# Each «Пармастер N» field has its own option ids; resolve a name only through that field's items.
+F_MASTERS = tuple(f"UF_CRM_MASTER_{n}" for n in (1, 2, 3, 4))          # enumeration, single
+F_MASTER_PAYS = tuple(f"UF_CRM_MASTER_PAY_{n}" for n in (1, 2, 3, 4))  # money, "8000|RUB"
+F_MASTER_OLD = "UF_CRM_PAR_MASTERS"   # enumeration, multiple: October visits and not yet migrated deals
+PAID_STAGES = ("UC_E1TLGK", "WON")    # «Гости приехали», «Услуги оказаны»: the master is paid that day
+SALARIED_MASTERS = ("Михаил",)        # on salary: an amount entered for him is never a per-visit payment
+# Михаил's option id in each «Пармастер N» field (Каменка SALARIED_IDS): the id is the guard, the label
+# must agree with it; an id or a name that disagrees makes the slot unconfirmed.
+SALARIED_IDS = dict(zip(F_MASTERS, ("213", "227", "241", "255")))
+MASTER_PAY_FROM = date(2026, 11, 1)   # earlier visits were paid by hand in Каменка and are not read
+# Каменка `crm_sync.HOLDS` and its CATEGORY_ID 0 filter: the only deals master pay and its margin read.
+MASTER_PAY_CATEGORY = "0"
+MASTER_PAY_HOLDS = frozenset({"579", "1561", "1691", "1695"})  # repair block, own filming, two test deals
+
+
+def category_known(category_id) -> bool:
+    """A funnel id the read actually returned: a non-negative integer as text or number (never null or "")."""
+    return type(category_id) in (str, int) and re.fullmatch(r"[0-9]+", str(category_id)) is not None
+
+
+def master_pay_scope(category_id, deal_id) -> bool:
+    """True for a deal Каменка books (orders, receipts, master pay): main funnel, not an owner hold.
+
+    An unknown funnel is not in scope here; callers that must not drop such a deal check
+    `category_known` first and report it as unconfirmed.
+    """
+    return category_known(category_id) and str(category_id) == MASTER_PAY_CATEGORY and str(deal_id) not in MASTER_PAY_HOLDS
+
+
+def person(name) -> str:
+    """A master name as Каменка `crm_sync.person` compares it: spaces collapsed, case and ё folded."""
+    return " ".join(str(name or "").split()).casefold().replace("ё", "е")
+
 
 def _hours(value) -> float | None:
     try:
