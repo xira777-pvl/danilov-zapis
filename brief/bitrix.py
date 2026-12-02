@@ -112,7 +112,7 @@ VISIT_SELECT = ["ID", "TITLE", "CONTACT_ID", "STAGE_ID", "STAGE_SEMANTIC_ID", "C
                 F_VISIT, F_HOURS, F_PREPAID, F_SURCHARGE, F_PREPAY_METHOD, F_SURCHARGE_METHOD]
 # The public booking calendar needs only when a visit is and whether the deal is lost:
 # no names, contacts or money ever reach the hosting that builds it.
-SLOT_SELECT = ["ID", "STAGE_SEMANTIC_ID", F_VISIT, F_HOURS]
+SLOT_SELECT = ["ID", "STAGE_ID", "STAGE_SEMANTIC_ID", F_VISIT, F_HOURS]
 NO_TIME = "время не указано"
 
 # Par-masters and their pay per visit (docs/plans/2026-11-29-master-pay-reports.md). The same rules
@@ -122,6 +122,7 @@ F_MASTERS = tuple(f"UF_CRM_MASTER_{n}" for n in (1, 2, 3, 4))          # enumera
 F_MASTER_PAYS = tuple(f"UF_CRM_MASTER_PAY_{n}" for n in (1, 2, 3, 4))  # money, "8000|RUB"
 F_MASTER_OLD = "UF_CRM_PAR_MASTERS"   # enumeration, multiple: October visits and not yet migrated deals
 PAID_STAGES = ("UC_E1TLGK", "WON")    # «Гости приехали», «Услуги оказаны»: the master is paid that day
+KEPT_PREPAY_STAGE = "UC_KEPTPAY"      # «Отмена, предоплата удержана»: failure stage, the prepayment is income
 SALARIED_MASTERS = ("Михаил",)        # on salary: an amount entered for him is never a per-visit payment
 # Михаил's option id in each «Пармастер N» field (Каменка SALARIED_IDS): the id is the guard, the label
 # must agree with it; an id or a name that disagrees makes the slot unconfirmed.
@@ -130,6 +131,32 @@ MASTER_PAY_FROM = date(2026, 11, 1)   # earlier visits were paid by hand in Ка
 # Каменка `crm_sync.HOLDS` and its CATEGORY_ID 0 filter: the only deals master pay and its margin read.
 MASTER_PAY_CATEGORY = "0"
 MASTER_PAY_HOLDS = frozenset({"579", "1561", "1691", "1695"})  # repair block, own filming, two test deals
+
+# Masseur and their pay per visit (docs/plans/2026-12-02-masseur-pay.md). Mirrored in Каменка `crm_sync.py`
+# (MASSAGE, MASSEUR, MASSEUR_FROM): change both together. «Массажист» has its own option ids (Наталья = 291,
+# other than her «Пармастер N» ids); resolve a name only through that field's items.
+F_ADD_MASSAGE = "UF_CRM_ADD_MASSAGE"  # checkbox «Добавить массаж»: an intention, drives only the "missing" flag
+F_MASSEUR = "UF_CRM_MASSEUR"          # enumeration, single
+F_MASSEUR_PAY = "UF_CRM_MASSEUR_PAY"  # money, "10000|RUB"
+MASSEUR_PAY_FROM = date(2026, 12, 1)  # fields created 2026-12-02; earlier massage was entered by hand in Каменка
+CHECKBOX_SET = ("1", "Y")
+CHECKBOX_NOT_SET = ("0", "N", "")
+
+
+def massage_wanted(value) -> bool | None:
+    """«Добавить массаж» as read from a deal: True, False, or None for a value of no known form.
+
+    Set: "1", 1, True, "Y"; not set: "0", 0, False, "N", None, "". Anything else is never guessed.
+    """
+    if type(value) is bool:
+        return value
+    if type(value) is int:
+        return {1: True, 0: False}.get(value)
+    if value is None:
+        return False
+    if type(value) is str:
+        return True if value in CHECKBOX_SET else False if value in CHECKBOX_NOT_SET else None
+    return None
 
 
 def category_known(category_id) -> bool:
@@ -175,7 +202,9 @@ def visits(call: Call, first: date, last: date, select: list[str] = VISIT_SELECT
         "filter[!STAGE_SEMANTIC_ID]": "F", "select[]": select})
     out = []
     for d in deals:
-        if not d.get(F_VISIT) or d.get("STAGE_SEMANTIC_ID") == "F":
+        # The stage code is checked too: a kept prepayment must never block a slot even if a read lacks semantics.
+        if not d.get(F_VISIT) or d.get("STAGE_SEMANTIC_ID") == "F" or \
+                str(d.get("STAGE_ID") or "").split(":")[-1] == KEPT_PREPAY_STAGE:
             continue
         start = datetime.fromisoformat(d[F_VISIT]).astimezone(OMSK)
         if not first <= start.date() < last:
