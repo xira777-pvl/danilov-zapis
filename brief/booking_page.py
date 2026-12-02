@@ -280,6 +280,19 @@ const CRM_FIELDS = {
   program: "DEAL_UF_CRM_WISH_PROGRAM",
   comment: "DEAL_COMMENTS",
 };
+// The phone is a guest helper, not a required field: it is kept out of CRM_FIELDS so a change
+// of the widget never makes the page refuse the form.
+const PHONE_FIELD = "CONTACT_PHONE";
+const PHONE_HINT = "Номер после +7, например 908 123-45-67";
+// A Russian mobile typed without the country code (the widget reads 10 digits starting with 9
+// as a +90... number) is rewritten to +7. Anything else returns null and is left alone.
+// "8" is narrowed to "89": no country code starts with 89, while real foreign numbers start with 8.
+function phoneFix(value) {
+  const digits = String(value || "").replace(/\D/g, "");
+  if (/^9\d{9}$/.test(digits)) return "+7" + digits;
+  if (/^89\d{9}$/.test(digits)) return "+7" + digits.slice(1);
+  return null;
+}
 const programSelect = document.getElementById("program");
 const crm = document.getElementById("booking-crm");
 const formStatus = document.getElementById("form-status");
@@ -447,6 +460,7 @@ function connectForm(event) {
     return;
   }
   nativeForm = form;
+  const phoneField = fields.get(PHONE_FIELD);
   // The fields stay visible to Bitrix validation and serialization. The calendar
   // supplies their value, so guests can change date and program in one place.
   queueMicrotask(() => {
@@ -462,6 +476,8 @@ function connectForm(event) {
     restoreComment?.();
     // The form waits for this promise before it reads the values and sends them.
     data.promise = (async () => {
+      // The value read after this promise is the one sent, so CRM always gets the fixed phone.
+      fixPhone();
       // Always asks for the newest copy (one fetch per request; a standby pull or a switch-time
       // build can publish before the 31-minute timer would ask). fetchSelf also waits for a check
       // already running. Bounded by FETCH_TIMEOUT; a failure never blocks.
@@ -472,6 +488,14 @@ function connectForm(event) {
       setComment(choice);
     })();
   });
+  function fixPhone() {
+    // A helper only: whatever the widget does here, the request still goes through.
+    try {
+      if (!phoneField) return;
+      const fixed = phoneFix(form.values()[PHONE_FIELD]?.[0] || "");
+      if (fixed) form.setValues({[PHONE_FIELD]: fixed});
+    } catch (error) {}
+  }
   function setComment(choice) {
     const heading = isFlexible(currentProgram()) ? "Желаемое время" : "Желаемый слот";
     const note = [`${heading}: ${choice.start}–${choice.end} (Омск)`, staleLine()].filter(Boolean).join("\n");
@@ -487,6 +511,17 @@ function connectForm(event) {
   form.subscribe("submit:post:before", () => restoreComment?.());
   form.subscribe("send:error", () => restoreComment?.());
   form.subscribe("send:success", () => restoreComment?.());
+  // Phone helpers come after the request hooks and never stop connectForm.
+  try {
+    // b24:form:init comes before the widget renders, so it draws this hint itself, styled like
+    // the note under E-mail. A hint set in Bitrix wins.
+    if (phoneField && !phoneField.hint) phoneField.hint = PHONE_HINT;
+    // Delegated on the fieldset: survives the widget re-rendering its inputs. Not while typing
+    // (rewriting the value would move the caret).
+    crm.addEventListener("focusout", event => {
+      if (event.target?.name === "phone") fixPhone();
+    });
+  } catch (error) {}
   refresh();
 }
 window.addEventListener("b24:form:init", connectForm);
