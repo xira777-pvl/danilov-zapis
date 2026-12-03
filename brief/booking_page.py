@@ -22,7 +22,8 @@ OPEN, CLOSE = "10:00", "22:00"
 FLEX_LAST_START = "16:00"
 FORM_ID, FORM_SEC = 29, "49w4ka"  # CRM form «Заявка на запись (страница с календарём)»
 FORM_LOADER = "https://cdn-ru.bitrix24.ru/b38758868/crm/form/loader_29.js"
-OFERTA = "https://danilovhouse.ru/oferta.html"
+SITE = "https://danilovhouse.ru"
+OFERTA = f"{SITE}/oferta.html"
 # Public catalog order; IDs refer to the Bitrix «Желаемая программа» (UF_CRM_WISH_PROGRAM) options.
 # Tuple: (slug, Bitrix option ID, label, minutes, base price, flexible start). Flexible start
 # (any free hour 10:00–16:00) is for groups of 9–14 guests; the rest use the fixed slots.
@@ -252,7 +253,7 @@ BODY = """
       </ul>
     </div>
     <p class="note" id="form-status" role="status"></p>
-    <fieldset id="booking-crm" aria-label="Контактные данные" disabled>
+    <fieldset id="booking-crm" class="ym-hide-content" aria-label="Контактные данные" disabled>
       <script data-b24-form="inline/__FORM_ID__/__FORM_SEC__" data-skip-moving="true"></script>
     </fieldset>
   </div>
@@ -510,7 +511,11 @@ function connectForm(event) {
   // The native widget captures values before this event, then sends its own payload.
   form.subscribe("submit:post:before", () => restoreComment?.());
   form.subscribe("send:error", () => restoreComment?.());
-  form.subscribe("send:success", () => restoreComment?.());
+  form.subscribe("send:success", () => {
+    restoreComment?.();
+    // Metrika goal (source tracking, stage 3): only a request Bitrix accepted counts.
+    try { window.dhMetrika?.goal("booking_submit"); } catch (error) {}
+  });
   // Phone helpers come after the request hooks and never stop connectForm.
   try {
     // b24:form:init comes before the widget renders, so it draws this hint itself, styled like
@@ -639,11 +644,121 @@ setInterval(() => { if (refreshDue()) fetchSelf(); refresh(); }, 30000);
 refresh();
 fetchSelf();
 
-const loader = document.createElement("script");
-loader.async = true;
-loader.src = "__FORM_LOADER__?" + Math.floor(Date.now() / 180000);
-loader.onerror = () => { formStatus.textContent = "Форма заявки сейчас недоступна. Обновите страницу и попробуйте снова."; };
-document.head.appendChild(loader);
+// Source touch hand-over (site plan 2026-12-03-source-tracking-stage3.md, 3.1). The Bitrix tracker reads
+// utm_* from the page address when the form loader runs. A stored external touch (site touch.js) is put
+// into the address only after Metrika's first hit, and the original address returns once form 29 has
+// started, so later hits, reloads and copied links stay clean. Without the site scripts the form starts
+// at once, as before; the start never waits longer than START_AFTER.
+const UTM_KEYS = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"];
+const START_AFTER = 3000;  // ms: the form starts with the address as it is if the page start hangs
+// dhMetrika.ready reasons after which the first Metrika hit is done (or never comes): the address may change.
+const HIT_DONE = ["inited", "error", "nonprod"];
+let restoreAddress = null, formStarted = false, begun = false;
+function startForm() {
+  if (formStarted) return;
+  formStarted = true;
+  const loader = document.createElement("script");
+  loader.async = true;
+  loader.src = "__FORM_LOADER__?" + Math.floor(Date.now() / 180000);
+  loader.onerror = () => {
+    restoreAddress?.();
+    formStatus.textContent = "Форма заявки сейчас недоступна. Обновите страницу и попробуйте снова.";
+  };
+  document.head.appendChild(loader);
+}
+function storedTouch() {
+  try { return window.dhTouch?.get() || null; } catch (error) { return null; }
+}
+// The address's own UTM is used only when it is a clean single set with a real source (same value rule
+// as the site's touch.js). An internal (site), empty, repeated or malformed label is not a source: all
+// utm_* leave the address before the form starts (program, yclid and the hash stay), so Bitrix never
+// stores it and it never hides the stored touch.
+const UTM_VALUE = /^(?=.*[A-Za-z])[A-Za-z0-9_.-]{1,64}$/;
+function cleanAddress() {
+  try {
+    const params = new URLSearchParams(location.search);
+    if (!UTM_KEYS.some(key => params.has(key))) return params;
+    const source = params.get("utm_source");
+    const clean = source !== null && source.toLowerCase() !== "site"
+      && UTM_KEYS.every(key => params.getAll(key).length <= 1)
+      && UTM_KEYS.every(key => !params.has(key) || UTM_VALUE.test(params.get(key)));
+    if (clean) return params;
+    for (const key of UTM_KEYS) params.delete(key);
+    const query = params.toString();
+    history.replaceState(history.state, "", location.pathname + (query ? "?" + query : "") + location.hash);
+    return params;
+  } catch (error) {
+    return new URLSearchParams(location.search);
+  }
+}
+const hasTouch = touch => typeof touch?.utm_source === "string" && touch.utm_source !== "";
+// The form starts without the stored touch (Metrika timed out, no Metrika, bounded start): Bitrix would
+// re-send the UTM it keeps itself (b24_crm_guest_utm, 28 days). If that is not the current touch, it is
+// an older campaign: drop it, so the deal gets an empty source rather than a wrong one.
+const BITRIX_UTM = "b24_crm_guest_utm";
+function dropOlderBitrixUtm(touch) {
+  try {
+    const list = JSON.parse(localStorage.getItem(BITRIX_UTM) || "null")?.list;
+    if (list && ["utm_source", "utm_medium", "utm_campaign"]
+        .some(key => String(list[key] || "") !== String(touch[key] || ""))) localStorage.removeItem(BITRIX_UTM);
+  } catch (error) {}
+}
+function startWithoutTouch(touch) {
+  if (formStarted) return;
+  if (hasTouch(touch)) dropOlderBitrixUtm(touch);
+  startForm();
+}
+function addTouchToAddress(touch) {
+  try {
+    const original = location.href, params = new URLSearchParams(location.search);
+    for (const key of UTM_KEYS) {
+      if (typeof touch[key] === "string" && touch[key]) params.set(key, touch[key]);
+    }
+    history.replaceState(history.state, "", location.pathname + "?" + params + location.hash);
+    restoreAddress = () => {
+      restoreAddress = null;
+      try { history.replaceState(history.state, "", original); } catch (error) {}
+    };
+  } catch (error) {}
+}
+function begin() {
+  if (begun) return;
+  begun = true;
+  const params = cleanAddress(), touch = storedTouch();
+  // The address carries its own clean UTM, or there is no touch: Bitrix reads what it has.
+  if (!hasTouch(touch) || UTM_KEYS.some(key => params.has(key))) return startForm();
+  const ready = window.dhMetrika?.ready;
+  // Old or blocked metrika.js: the first hit cannot be confirmed, so the address stays as it is.
+  if (typeof ready !== "function") return startWithoutTouch(touch);
+  try {
+    ready(reason => {
+      if (formStarted) return;
+      if (!HIT_DONE.includes(reason)) return startWithoutTouch(touch);
+      addTouchToAddress(touch);
+      startForm();
+    });
+  } catch (error) {
+    startWithoutTouch(touch);
+  }
+}
+// Separate from connectForm, which can return early: the address comes back whatever form 29 looks like.
+window.addEventListener("b24:form:init", event => {
+  try {
+    const form = event.detail.object.identification;
+    if (Number(form.id) === __FORM_ID__ && (!form.sec || form.sec === "__FORM_SEC__")) restoreAddress?.();
+  } catch (error) {}
+});
+// The page start is bounded: if DOMContentLoaded or Metrika hangs (e.g. site scripts stall), the form
+// starts with the address as it is, and a late handler neither rewrites it nor starts the form again.
+setTimeout(() => {
+  begun = true;
+  if (formStarted) return;
+  const params = cleanAddress();
+  if (UTM_KEYS.some(key => params.has(key))) return startForm();
+  startWithoutTouch(storedTouch());
+}, START_AFTER);
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", begin);
+else begin();
 """
 
 
@@ -660,6 +775,15 @@ def page_data(days: dict, today: date, read_started: int, built: int) -> str:
     return json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
 
 
+def site_scripts(built: int) -> str:
+    """Site scripts the page shares with danilovhouse.ru (source tracking, stage 3, plan 3.3): the
+    stored guest touch, then Metrika. Absolute addresses so the standby copy behaves the same; the
+    cache key changes once a day."""
+    version = built // 86400
+    return "".join(f"<script src=\"{SITE}/assets/js/{name}.js?v={version}\" defer></script>\n"
+                   for name in ("touch", "metrika"))
+
+
 def render(busy: dict, today: date, updated: datetime, *, read_started: int | None = None,
            built: int | None = None) -> str:
     # Unix seconds of the Bitrix read: it started at `read_started` and returned at `built`.
@@ -673,13 +797,15 @@ def render(busy: dict, today: date, updated: datetime, *, read_started: int | No
     script = (SCRIPT.replace("__PROGRAMS__", json.dumps(PROGRAMS, ensure_ascii=False))
               .replace("__OPEN__", OPEN).replace("__CLOSE__", CLOSE)
               .replace("__FLEX_LAST_START__", FLEX_LAST_START)
-              .replace("__FORM_ID__", str(FORM_ID)).replace("__FORM_LOADER__", FORM_LOADER))
+              .replace("__FORM_ID__", str(FORM_ID)).replace("__FORM_SEC__", FORM_SEC)
+              .replace("__FORM_LOADER__", FORM_LOADER))
     return ("<!doctype html>\n<html lang=\"ru\">\n<head>\n<meta charset=\"utf-8\">\n"
             "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
             "<title>Форма бронирования — В гостях у Даниловых</title>\n"
             "<meta name=\"robots\" content=\"noindex\">\n"
             f"<meta name=\"zapis-read-start\" content=\"{read_started}\">\n"
             f"<meta name=\"zapis-built\" content=\"{built}\">\n"
+            f"{site_scripts(built)}"
             f"<style>{CSS}</style>\n</head>\n<body>{body}"
             f"<script type=\"application/json\" id=\"zapis-data\">{page_data(days, today, read_started, built)}</script>\n"
             f"<script>{script}</script>\n</body>\n</html>\n")
