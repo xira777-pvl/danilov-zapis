@@ -19,44 +19,41 @@ from brief.dates import OMSK, omsk_today
 
 DAYS_AHEAD = 62
 OPEN, CLOSE = "10:00", "22:00"
-FLEX_LAST_START = "16:00"
 EVENING_LAST_START = "18:00"
 FORM_ID, FORM_SEC = 29, "49w4ka"  # CRM form «Заявка на запись (страница с календарём)»
 FORM_LOADER = "https://cdn-ru.bitrix24.ru/b38758868/crm/form/loader_29.js"
 SITE = "https://danilovhouse.ru"
 OFERTA = f"{SITE}/oferta.html"
 # Public catalog order; IDs refer to the Bitrix «Желаемая программа» (UF_CRM_WISH_PROGRAM) options.
-# Tuple: (slug, Bitrix option ID, label, minutes, base price, flexible start). Flexible start
-# (any free hour 10:00–16:00) is for groups of 9–14 guests; the rest start at 10:00 or at an evening
-# hour (fixed_starts).
+# Tuple: (slug, Bitrix option ID, label, minutes, base price).
 PROGRAMS = (
-    ("vdvoem-zaglyanut", "167", "Вдвоём — Заглянуть в гости · 2,5 ч", 150, 20_000, False),
-    ("vdvoem-pogostit", "169", "Вдвоём — Погостить · 3,5 ч", 210, 25_000, False),
-    ("vdvoem-uzhin", "171", "Вдвоём — Остаться на ужин · 4 ч", 240, 32_000, False),
-    ("vdvoem-do-zvezd", "173", "Вдвоём — Гостить до звёзд · 5 ч", 300, 40_000, False),
-    ("odin-dlya-sebya", "175", "Для одного — Только для себя · 2,5 ч", 150, 20_000, False),
-    ("odin-vosem-masel", "177", "Для одного — Восемь масел · 3,5 ч", 210, 25_000, False),
-    ("odin-ves-vecher", "179", "Для одного — Роскошь тишины · 5 ч", 300, 35_000, False),
-    ("druzhny-par", "181", "Смешанная — Дружный пар · общий пар, 3–8 гостей", 300, 30_000, False),
-    ("blizkiy-krug", "183", "Смешанная — Близкий круг · пар для каждого, 3–4 гостя", 360, 40_000, False),
-    ("semeyny-sbor", "185", "Смешанная — Семейный сбор · пар для каждого, 5–8 гостей", 360, 50_000, False),
-    ("bolshoy-stol", "187", "Смешанная — Большой стол · пар для каждого, 9–14 гостей", 360, 80_000, True),
-    ("bolshaya-kompaniya", "189", "Смешанная — Большая компания · общий пар, 9–14 гостей", 420, 50_000, True),
-    ("muzhskaya-zakalka", "191", "Мужская — Мужская закалка · общий пар, 3–8 гостей", 300, 30_000, False),
-    ("krepkiy-par", "193", "Мужская — Крепкий пар · пар для каждого, 3–4 гостя", 360, 40_000, False),
-    ("druzhina", "195", "Мужская — Дружина · пар для каждого, 5–8 гостей", 360, 50_000, False),
-    ("sila-ognya", "197", "Мужская — Сила огня · пар для каждого, 9–14 гостей", 360, 80_000, True),
-    ("artel", "199", "Мужская — Братство · общий пар, 9–14 гостей", 420, 50_000, True),
-    ("deviche-teplo", "201", "Женская — Девичье тепло · общий пар, 3–8 гостей", 300, 30_000, False),
-    ("zhenskaya-stihiya", "203", "Женская — Женская стихия · пар для каждого, 3–4 гостя", 360, 40_000, False),
-    ("lugovye-travy", "205", "Женская — Бархатный пар · пар для каждого, 5–8 гостей", 360, 50_000, False),
-    ("beregini", "207", "Женская — Берегини · пар для каждого, 9–14 гостей", 360, 80_000, True),
-    ("horovod", "209", "Женская — Хоровод · общий пар, 9–14 гостей", 420, 50_000, True),
-    ("olga-serdce", "349", "С Ольгой Кузнецовой — Сердце женского круга · 4–7 гостий · 5 ч", 300, 30_000, False),
-    ("olga-sila", "351", "С Ольгой Кузнецовой — Сила природы. Сила Женщины · 4–7 гостий · 5 ч", 300, 32_000, False),
-    ("olga-uhod", "353", "С Ольгой Кузнецовой — Натуральный уход за телом · 4–7 гостий · 5 ч", 300, 33_000, False),
-    ("olga-antistress", "355", "С Ольгой Кузнецовой — Глубокий антистресс · одна гостья · 5 ч", 300, 30_000, False),
-    ("olga-detoks", "357", "С Ольгой Кузнецовой — Мягкий детокс тела и души · одна гостья · 5 ч", 300, 30_000, False),
+    ("vdvoem-zaglyanut", "167", "Вдвоём — Заглянуть в гости · 2,5 ч", 150, 20_000),
+    ("vdvoem-pogostit", "169", "Вдвоём — Погостить · 3,5 ч", 210, 25_000),
+    ("vdvoem-uzhin", "171", "Вдвоём — Остаться на ужин · 4 ч", 240, 32_000),
+    ("vdvoem-do-zvezd", "173", "Вдвоём — Гостить до звёзд · 5 ч", 300, 40_000),
+    ("odin-dlya-sebya", "175", "Для одного — Только для себя · 2,5 ч", 150, 20_000),
+    ("odin-vosem-masel", "177", "Для одного — Восемь масел · 3,5 ч", 210, 25_000),
+    ("odin-ves-vecher", "179", "Для одного — Роскошь тишины · 5 ч", 300, 35_000),
+    ("druzhny-par", "181", "Смешанная — Дружный пар · общий пар, 3–8 гостей", 300, 30_000),
+    ("blizkiy-krug", "183", "Смешанная — Близкий круг · пар для каждого, 3–4 гостя", 360, 40_000),
+    ("semeyny-sbor", "185", "Смешанная — Семейный сбор · пар для каждого, 5–8 гостей", 360, 50_000),
+    ("bolshoy-stol", "187", "Смешанная — Большой стол · пар для каждого, 9–14 гостей", 360, 80_000),
+    ("bolshaya-kompaniya", "189", "Смешанная — Большая компания · общий пар, 9–14 гостей", 420, 50_000),
+    ("muzhskaya-zakalka", "191", "Мужская — Мужская закалка · общий пар, 3–8 гостей", 300, 30_000),
+    ("krepkiy-par", "193", "Мужская — Крепкий пар · пар для каждого, 3–4 гостя", 360, 40_000),
+    ("druzhina", "195", "Мужская — Дружина · пар для каждого, 5–8 гостей", 360, 50_000),
+    ("sila-ognya", "197", "Мужская — Сила огня · пар для каждого, 9–14 гостей", 360, 80_000),
+    ("artel", "199", "Мужская — Братство · общий пар, 9–14 гостей", 420, 50_000),
+    ("deviche-teplo", "201", "Женская — Девичье тепло · общий пар, 3–8 гостей", 300, 30_000),
+    ("zhenskaya-stihiya", "203", "Женская — Женская стихия · пар для каждого, 3–4 гостя", 360, 40_000),
+    ("lugovye-travy", "205", "Женская — Бархатный пар · пар для каждого, 5–8 гостей", 360, 50_000),
+    ("beregini", "207", "Женская — Берегини · пар для каждого, 9–14 гостей", 360, 80_000),
+    ("horovod", "209", "Женская — Хоровод · общий пар, 9–14 гостей", 420, 50_000),
+    ("olga-serdce", "349", "С Ольгой Кузнецовой — Сердце женского круга · 4–7 гостий · 5 ч", 300, 30_000),
+    ("olga-sila", "351", "С Ольгой Кузнецовой — Сила природы. Сила Женщины · 4–7 гостий · 5 ч", 300, 32_000),
+    ("olga-uhod", "353", "С Ольгой Кузнецовой — Натуральный уход за телом · 4–7 гостий · 5 ч", 300, 33_000),
+    ("olga-antistress", "355", "С Ольгой Кузнецовой — Глубокий антистресс · одна гостья · 5 ч", 300, 30_000),
+    ("olga-detoks", "357", "С Ольгой Кузнецовой — Мягкий детокс тела и души · одна гостья · 5 ч", 300, 30_000),
 )
 # Programs where the guest also chooses guests, hot tub and dinner: guests from–to, price of each guest
 # above "from", hot tub, dinner per guest (0: included). Today these are Olga's author programs only,
@@ -138,23 +135,18 @@ def _clock(minutes: int) -> str:
     return f"{hour:02}:{minute:02}"
 
 
-def hourly_starts(busy: list[tuple[int, int]], duration: int) -> list[str]:
-    """Whole-hour starts that fit the visit by closing and leave time for cleanup."""
-    last = min(_minutes(FLEX_LAST_START), _minutes(CLOSE) - duration)
-    return [_clock(start) for start in range(_minutes(OPEN), last + 1, 60)
-            if _can_fit(start, start + duration, busy)]
-
-
 def fixed_starts(busy: list[tuple[int, int]], duration: int) -> list[str]:
-    """Starts of a program without the flexible flag: 10:00, or an evening hour, over by closing.
+    """Starts of any program: 10:00 or an evening hour, over by closing; a later morning hour only if the
+    program is over within the morning window. Nothing starts in the middle of the day.
 
     A visit holds at least its whole window from SLOTS, so a day takes one morning and one evening visit.
     """
     (_, _, _, morning_end), (_, _, evening, evening_end) = SLOTS
     opening, closing, evening, last = (_minutes(t) for t in (OPEN, CLOSE, evening, EVENING_LAST_START))
+    morning_end = _minutes(morning_end)
     starts = []
-    if opening + duration <= closing and _can_fit(opening, max(opening + duration, _minutes(morning_end)), busy):
-        starts.append(opening)
+    if opening + duration <= closing and _can_fit(opening, max(opening + duration, morning_end), busy):
+        starts += range(opening, max(opening, morning_end - duration) + 1, 60)
     # A long morning visit moves the evening to the first whole hour after its cleanup, even past the last start.
     opens = max([evening] + [-(-(end + CLEANUP) // 60) * 60 for start, end in busy if start < evening])
     for start in [*range(evening, last + 1, 60), *([opens] if opens > last else [])]:
@@ -166,24 +158,25 @@ def fixed_starts(busy: list[tuple[int, int]], duration: int) -> list[str]:
     return [_clock(start) for start in starts]
 
 
-def _durations(flexible: bool) -> list[int]:
-    return sorted({duration for _, _, _, duration, _, flex in PROGRAMS if flex is flexible})
+DURATIONS = sorted({duration for _, _, _, duration, _ in PROGRAMS})
 
 
 def availability(busy: dict[str, list[list[str]]], today: date) -> dict[str, dict]:
     """Publish derived availability only, without the underlying occupied intervals.
 
-    "starts" are for flexible programs, "fixed" for the rest. "slots" is read only by tabs opened
-    before "fixed" appeared (2026-12-08).
+    The page reads only "fixed": starts by visit duration. "slots" and "starts" (groups of 9+, 6 and 7
+    hours) are for tabs opened before release hosting-2026.12.08-3, whose script requires them; both can
+    be dropped later.
     """
     out = {}
     for i in range(DAYS_AHEAD):
         day = (today + timedelta(days=i)).isoformat()
         spans = [(_minutes(start), _minutes(end)) for start, end in busy.get(day, [])]
+        fixed = {str(duration): fixed_starts(spans, duration) for duration in DURATIONS}
         out[day] = {
             "slots": day_slots(spans),
-            "starts": {str(duration): hourly_starts(spans, duration) for duration in _durations(True)},
-            "fixed": {str(duration): fixed_starts(spans, duration) for duration in _durations(False)},
+            "starts": {duration: fixed[duration] for duration in ("360", "420")},
+            "fixed": fixed,
         }
     return out
 
@@ -198,11 +191,10 @@ h1{font-size:24px;margin:0 0 4px;color:var(--green)}
 .lead{color:var(--muted);margin:0 0 16px}
 .card{background:var(--card);border-radius:14px;padding:16px;margin-bottom:16px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
 h2{font-size:17px;margin:0 0 12px}
-.program{margin:0 0 16px}.program label,.flex-choice label{display:block;font-weight:600;margin-bottom:5px}
-.program select,.flex-choice select{width:100%;border:1px solid var(--line);border-radius:8px;background:#fff;
+.program{margin:0 0 16px}.program label{display:block;font-weight:600;margin-bottom:5px}
+.program select{width:100%;border:1px solid var(--line);border-radius:8px;background:#fff;
 font:inherit;color:var(--ink);padding:9px 8px}
-.program select:focus-visible,.flex-choice select:focus-visible{outline:2px solid var(--green);outline-offset:2px}
-.flex-choice{margin-top:10px}
+.program select:focus-visible{outline:2px solid var(--green);outline-offset:2px}
 .options{border:2px solid var(--line);border-radius:12px;padding:12px;margin-top:10px}
 .options [hidden]{display:none}
 .options fieldset{border:0;margin:0 0 6px;padding:0;min-inline-size:0}
@@ -280,9 +272,8 @@ BODY = """
         <p class="note">Календарь показывает, когда свободна баня. Дату согласуем с Ольгой: администратор
           уточнит у неё и ответит вам. Сумму подтвердит администратор.</p>
       </div>
-      <p class="note" id="program-help">Утром визит начинается в 10:00. Вечером начало можно выбрать:
-        в 15:00, 16:00, 17:00 или 18:00 — так, чтобы программа завершилась к 22:00.
-        Для компаний от 9 гостей можно выбрать удобный час начала с 10:00 до 16:00.
+      <p class="note" id="program-help">Утром программы начинаются в 10:00, короткие на 2,5 часа — ещё и в 11:00.
+        Вечером начало можно выбрать: в 15:00, 16:00, 17:00 или 18:00 — так, чтобы программа завершилась к 22:00.
         Между визитами мы оставляем час на уборку, поэтому после длинной утренней программы вечер начинается позже.</p>
       <p class="note" id="weekday-note">В будни (пн–чт и утро пятницы) программы дешевле: утром примерно на 15%, вечером на 10%.
         В праздничные дни — с 20 декабря по 10 января, а также в официальные праздники и перенесённые выходные —
@@ -305,12 +296,6 @@ BODY = """
     </div>
     <div class="info" id="info" aria-live="polite">Выберите дату и время.</div>
     <div class="slots" id="slots" aria-label="Время начала на выбранную дату"></div>
-    <div class="flex-choice" id="flex-choice" hidden>
-      <label for="start-time">Время начала</label>
-      <select id="start-time">
-        <option value="">Выберите время</option>
-      </select>
-    </div>
     <p class="note">Время указано по Омску.</p>
     <p class="note">Календарь для ориентира, обновлён <span id="updated">__UPDATED__</span> (Омск). Записаться в нём нельзя:
       оставьте заявку ниже, менеджер свяжется и согласует дату.</p>
@@ -349,11 +334,13 @@ let readStarted = PAGE_DATA.read_started, built = PAGE_DATA.built;
 // resumed: the tab came back (the stopwatch may have stood still); freshness is unknown until
 // the next accepted answer, and resumeFailed once a fetch after the return failed.
 let anchor = null, attempted = false, inflight = null, lost = false, resumed = false, resumeFailed = false;
-const OPEN = "__OPEN__", CLOSE = "__CLOSE__", FLEX_LAST_START = "__FLEX_LAST_START__";
-const PROGRAMS = new Map(__PROGRAMS__.map(([slug, id, label, duration, price, flex]) => [slug, {id, label, duration, price, flex}]));
+const EVENING = "__EVENING__";
+const PROGRAMS = new Map(__PROGRAMS__.map(([slug, id, label, duration, price]) => [slug, {id, label, duration, price}]));
 const OPTIONS = __OPTIONS__;
-// Number of starts on an empty day by duration, programs without the flexible flag.
+// Number of starts on an empty day by duration.
 const FIXED_FULL = __FIXED_FULL__;
+// Without a program the day is judged by the shortest one: if it does not fit, nothing does.
+const SHORTEST = Math.min(...Object.keys(FIXED_FULL));
 const CRM_FIELDS = {
   date: "DEAL_UF_CRM_WISH_DATE",
   program: "DEAL_UF_CRM_WISH_PROGRAM",
@@ -375,7 +362,6 @@ function phoneFix(value) {
 const programSelect = document.getElementById("program");
 const crm = document.getElementById("booking-crm");
 const formStatus = document.getElementById("form-status");
-const timeSelect = document.getElementById("start-time");
 for (const [slug, program] of PROGRAMS) {
   programSelect.add(new Option(program.label, slug));
 }
@@ -427,29 +413,17 @@ const iso = d => d.toISOString().slice(0, 10);
 const localMidnight = day => Date.parse(`${day}T00:00:00+06:00`);
 const minutes = time => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
 const clock = minute => [Math.floor(minute / 60), minute % 60].map(n => String(n).padStart(2, "0")).join(":");
-const isFlexible = program => program?.flex === true;
-const halfOfDay = start => start === OPEN ? "Утро" : "Вечер";
+const halfOfDay = start => start < EVENING ? "Утро" : "Вечер";
 const nextMinute = (day, now) => Math.floor((now - localMidnight(day)) / 60000) + 1;
-function startsOf(day, program, now) {
+function startsOf(day, duration, now) {
   const earliest = nextMinute(day, now);
-  return (DAYS[day]?.[program.flex ? "starts" : "fixed"][program.duration] || []).filter(time => minutes(time) >= earliest);
+  return (DAYS[day]?.fixed[duration] || []).filter(time => minutes(time) >= earliest);
 }
-const someTime = (day, now) => [...PROGRAMS.values()].some(program => startsOf(day, program, now).length > 0);
 function state(d, now) {
-  const day = iso(d), data = DAYS[day], program = currentProgram();
-  if (!data || localMidnight(day) + 86400000 <= now) return "past";
-  if (isFlexible(program)) {
-    const starts = startsOf(day, program, now);
-    if (!starts.length) return "busy";
-    const latest = Math.min(minutes(FLEX_LAST_START), minutes(CLOSE) - program.duration);
-    const fullDayCount = Math.floor((latest - minutes(OPEN)) / 60) + 1;
-    return starts.length === fullDayCount ? "free" : "part";
-  }
-  // Without a program the day is judged by the shortest one.
-  const duration = program?.duration || Math.min(...Object.keys(FIXED_FULL));
-  const count = startsOf(day, {duration}, now).length;
-  if (count === FIXED_FULL[duration]) return "free";
-  return count || !program && someTime(day, now) ? "part" : "busy";
+  const day = iso(d);
+  if (!DAYS[day] || localMidnight(day) + 86400000 <= now) return "past";
+  const duration = currentProgram()?.duration || SHORTEST, count = startsOf(day, duration, now).length;
+  return !count ? "busy" : count === FIXED_FULL[duration] ? "free" : "part";
 }
 let first, lastMonth, view = null, selected = null, selectedStart = null, nativeForm = null;
 function setBounds() {
@@ -477,11 +451,8 @@ function staleLine() {
 }
 // A whole, well-formed answer only: a broken one must never replace the working schedule.
 const HHMM = /^\d{2}:\d{2}$/, ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
-const validSlot = slot => slot && typeof slot.id === "string" && typeof slot.label === "string"
-  && HHMM.test(slot.start) && HHMM.test(slot.end) && typeof slot.available === "boolean";
-const validDay = data => data && Array.isArray(data.slots) && data.slots.length > 0 && data.slots.every(validSlot)
-  && [data.starts, data.fixed].every(lists => lists && typeof lists === "object"
-    && Object.values(lists).every(list => Array.isArray(list) && list.every(time => HHMM.test(time))));
+const validDay = data => data?.fixed && typeof data.fixed === "object"
+  && Object.values(data.fixed).every(list => Array.isArray(list) && list.every(time => HHMM.test(time)));
 function validAnswer(next) {
   if (next?.version !== 1 || !Number.isInteger(next.read_started) || !Number.isInteger(next.built)
       || next.read_started > next.built || next.built < built
@@ -533,8 +504,8 @@ function activeChoice(now) {
   const program = currentProgram();
   if (!selected || selectedStart === null || !program) return null;
   const start = clock(selectedStart);
-  if (!startsOf(selected, program, now).includes(start)) return null;
-  return {start, end: clock(selectedStart + program.duration), label: isFlexible(program) ? "" : halfOfDay(start)};
+  if (!startsOf(selected, program.duration, now).includes(start)) return null;
+  return {start, end: clock(selectedStart + program.duration)};
 }
 
 function crmSelection() {
@@ -604,8 +575,7 @@ function connectForm(event) {
     } catch (error) {}
   }
   function setComment(choice) {
-    const heading = isFlexible(currentProgram()) ? "Желаемое время" : "Желаемый слот";
-    const note = [`${heading}: ${choice.start}–${choice.end} (Омск)`, extrasLine(), staleLine()].filter(Boolean).join("\n");
+    const note = [`Желаемый слот: ${choice.start}–${choice.end} (Омск)`, extrasLine(), staleLine()].filter(Boolean).join("\n");
     const comment = form.values()[CRM_FIELDS.comment]?.[0] || "";
     const submitted = comment ? `${note}\n\n${comment}` : note;
     form.setValues({[CRM_FIELDS.comment]: submitted});
@@ -666,16 +636,6 @@ function pick(d) {
   refresh();
 }
 
-function renderFlexible(starts) {
-  const editor = document.getElementById("flex-choice");
-  editor.hidden = starts.length === 0;
-  timeSelect.disabled = editor.hidden;
-  const options = ['<option value="">Выберите время</option>',
-    ...starts.map(time => `<option value="${time}">${time}</option>`)].join("");
-  if (timeSelect.innerHTML !== options) timeSelect.innerHTML = options;
-  timeSelect.value = selectedStart === null ? "" : clock(selectedStart);
-}
-
 const guestButtons = [4, 5, 6, 7].map(count => [count, document.getElementById("opt-g" + count)]);
 const tubBox = document.getElementById("opt-tub"), dinnerBox = document.getElementById("opt-dinner");
 function renderOptions() {
@@ -701,14 +661,13 @@ function renderOptions() {
 }
 
 function refresh() {
-  const now = Date.now(), program = currentProgram(), flexible = isFlexible(program);
+  const now = Date.now(), program = currentProgram();
   if (selected && state(new Date(selected + "T00:00:00Z"), now) === "past") selected = null;
   const choice = activeChoice(now);
   if (!choice) selectedStart = null;
-  const starts = selected && program ? startsOf(selected, program, now) : [];
+  const starts = selected && program ? startsOf(selected, program.duration, now) : [];
   render(now);
   syncForm(choice);
-  renderFlexible(flexible ? starts : []);
   renderOptions();
   document.getElementById("stale-notice").hidden = !isStale();
   const panel = document.getElementById("slots"), summary = document.getElementById("selection");
@@ -722,13 +681,13 @@ function refresh() {
   }
   const d = new Date(selected + "T00:00:00Z");
   const title = `${d.getUTCDate()} ${MONTHS_OF[d.getUTCMonth()]} ${d.getUTCFullYear()}, ${WEEKDAYS[d.getUTCDay()]}`;
-  const needsProgram = !program && someTime(selected, now);
+  const needsProgram = !program && startsOf(selected, SHORTEST, now).length > 0;
   const nextChoice = lost && !choice ? LOST_TEXT
-    : starts.length ? (flexible ? "Укажите время начала." : "Выберите время начала.")
+    : starts.length ? "Выберите время начала."
     : needsProgram ? "Выберите программу, чтобы увидеть свободное время начала."
     : "Подходящего свободного времени нет. Выберите другую дату.";
   info.innerHTML = `<b>${title}</b>. ${nextChoice}`;
-  for (const start of flexible ? [] : starts) {
+  for (const start of starts) {
     const el = document.createElement("button"), chosen = start === choice?.start;
     el.type = "button"; el.dataset.start = start;
     el.className = "slot" + (chosen ? " sel" : "");
@@ -736,12 +695,12 @@ function refresh() {
     const end = clock(minutes(start) + program.duration);
     el.innerHTML = `<span class="slot-name">${halfOfDay(start)}</span><span class="slot-time">${start}</span><small>до ${end}</small>`;
     el.onclick = () => {
-      if (startsOf(selected, program, Date.now()).includes(start)) { selectedStart = minutes(start); lost = false; }
+      if (startsOf(selected, program.duration, Date.now()).includes(start)) { selectedStart = minutes(start); lost = false; }
       refresh();
     };
     panel.appendChild(el);
   }
-  const timeLine = choice ? `<strong>${choice.label || "Время"} ${choice.start}–${choice.end} (Омск)</strong>` : "";
+  const timeLine = choice ? `<strong>${halfOfDay(choice.start)} ${choice.start}–${choice.end} (Омск)</strong>` : "";
   const nextStep = choice && optionsOf() ? "Оставьте контакты ниже. Дату согласуем с Ольгой: заявка — ещё не бронь. Администратор уточнит у Ольги и ответит вам."
     : choice ? "Оставьте контакты ниже. Менеджер подтвердит запись."
     : needsProgram ? "Выберите программу над календарём." : nextChoice;
@@ -752,11 +711,6 @@ programSelect.addEventListener("change", () => { lost = false; refresh(); });
 for (const [count, button] of guestButtons) button.addEventListener("click", () => { guests = count; refresh(); });
 tubBox.addEventListener("change", () => { tub = tubBox.checked; refresh(); });
 dinnerBox.addEventListener("change", () => { dinner = dinnerBox.checked; refresh(); });
-timeSelect.addEventListener("change", () => {
-  selectedStart = timeSelect.value ? minutes(timeSelect.value) : null;
-  lost = false;
-  refresh();
-});
 document.getElementById("prev").onclick = () => { view = new Date(Date.UTC(view.getUTCFullYear(), view.getUTCMonth() - 1, 1)); refresh(); };
 document.getElementById("next").onclick = () => { view = new Date(Date.UTC(view.getUTCFullYear(), view.getUTCMonth() + 1, 1)); refresh(); };
 // Returning to the tab always re-checks: the stopwatch may have stood still while asleep,
@@ -927,9 +881,8 @@ def render(busy: dict, today: date, updated: datetime, *, read_started: int | No
             .replace("__FORM_ID__", str(FORM_ID)).replace("__FORM_SEC__", FORM_SEC))
     script = (SCRIPT.replace("__PROGRAMS__", json.dumps(PROGRAMS, ensure_ascii=False))
               .replace("__OPTIONS__", json.dumps(OPTIONS))
-              .replace("__FIXED_FULL__", json.dumps({str(d): len(fixed_starts([], d)) for d in _durations(False)}))
-              .replace("__OPEN__", OPEN).replace("__CLOSE__", CLOSE)
-              .replace("__FLEX_LAST_START__", FLEX_LAST_START)
+              .replace("__FIXED_FULL__", json.dumps({str(d): len(fixed_starts([], d)) for d in DURATIONS}))
+              .replace("__EVENING__", SLOTS[1][2])
               .replace("__FORM_ID__", str(FORM_ID)).replace("__FORM_SEC__", FORM_SEC)
               .replace("__FORM_LOADER__", FORM_LOADER))
     return ("<!doctype html>\n<html lang=\"ru\">\n<head>\n<meta charset=\"utf-8\">\n"
