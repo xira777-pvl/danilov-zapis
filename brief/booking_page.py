@@ -91,9 +91,8 @@ COMPANY_PROGRAMS = {
     "semeyny-sbor": "each-5-8", "druzhina": "each-5-8", "lugovye-travy": "each-5-8",
     "bolshoy-stol": "each-9-14", "sila-ognya": "each-9-14", "beregini": "each-9-14",
 }
-# Massage is only noted in the request; its price is never added to the sum.
+# Programs the site links with &massage=1: the page then ticks the massage checkbox of the Bitrix form.
 MASSAGE_PROGRAMS = ("vdvoem-uzhin", "vdvoem-do-zvezd", "odin-ves-vecher")
-MASSAGE_FROM = 10_000
 # Days with the full price besides weekends.
 HOLIDAY_SEASON = ("12-20", "01-10")  # both days included
 HOLIDAYS_YEARLY = ("02-23", "03-08", "05-01", "05-09", "06-12", "11-04")
@@ -246,7 +245,6 @@ background:#fff;color:var(--ink);padding:0;cursor:pointer}
 .stepper{align-items:center}.stepper button{flex:0 0 56px;font-size:20px}.stepper button[aria-disabled=true]{opacity:.35;cursor:default}
 .stepper span{flex:1;text-align:center;font-weight:600}
 .slot small b{font-weight:600;white-space:nowrap}
-#massage-note{margin:0}
 #form-status:empty{display:none}
 #stale-notice{color:var(--part-ink);margin:0 0 10px}
 #booking-crm{border:0;margin:0;padding:0;min-inline-size:0}
@@ -320,8 +318,6 @@ BODY = """
             <button type="button" id="pg-inc" aria-label="Больше гостей">+</button>
           </div>
         </fieldset>
-        <label id="massage-row"><input type="checkbox" id="opt-massage" autocomplete="off"> Массаж <span id="opt-massage-price"></span></label>
-        <p class="note" id="massage-note">В сумму не входит: согласует администратор.</p>
         <p id="price-line" aria-live="polite"></p>
         <p class="note" id="price-weekdays"></p>
       </div>
@@ -403,6 +399,8 @@ const CRM_FIELDS = {
 // of the widget never makes the page refuse the form.
 const PHONE_FIELD = "CONTACT_PHONE";
 const PHONE_HINT = "Номер после +7, например 908 123-45-67";
+// The form's own massage checkbox, a helper too: it fills the deal field the masseur accounting reads.
+const MASSAGE_FIELD = "DEAL_UF_CRM_ADD_MASSAGE";
 // A Russian mobile typed without the country code (the widget reads 10 digits starting with 9
 // as a +90... number) is rewritten to +7. Anything else returns null and is left alone.
 // "8" is narrowed to "89": no country code starts with 89, while real foreign numbers start with 8.
@@ -424,7 +422,6 @@ programSelect.value = PROGRAMS.has(requestedProgram) ? requestedProgram : "";
 const currentProgram = () => PROGRAMS.get(programSelect.value);
 const optionsOf = () => OPTIONS[programSelect.value] || null;
 const tariffOf = () => PRICING.tariffs[PRICING.companies[programSelect.value]] || null;
-const massageOffered = () => PRICING.massage.includes(programSelect.value);
 // The choice made on the site (olga.html) comes in the address; anything unexpected means the default.
 let guests = 4, tub = false, dinner = false;
 if (optionsOf()) {
@@ -433,14 +430,14 @@ if (optionsOf()) {
   tub = requested.get("tub") === "1";
   dinner = dinnerPrice > 0 && requested.get("dinner") === "1";
 }
-// The same for company programs and massage. 4 guests, clamped to the range of a company program, is the
+// The same for company programs and the massage. 4 guests, clamped to the range of a company program, is the
 // number its base price covers.
-let companyGuests = 4, massage = false;
+let companyGuests = 4, massageAsked = false;
 // Prices are a helper, here and below: whatever is wrong with them, the page works and the request goes through.
 try {
   const tariff = tariffOf(), asked = requested.get("guests") || "";
   if (tariff && /^\d+$/.test(asked) && Number(asked) >= tariff.from && Number(asked) <= tariff.to) companyGuests = Number(asked);
-  massage = massageOffered() && requested.get("massage") === "1";
+  massageAsked = PRICING.massage.includes(requestedProgram) && requested.get("massage") === "1";
 } catch (error) {}
 const money = n => String(n).replace(/\B(?=(\d{3})+$)/g, " ") + " ₽";
 // What the guest has chosen within the current program; null for programs without options.
@@ -485,11 +482,11 @@ function priceOf(slug, guests, rate) {
   const [morn, eve] = PRICING.weekday[slug];
   return {full: PROGRAMS.get(slug).price, morn, eve}[rate];
 }
-// Company size (null for couples and one guest) and massage; null without a program or with options.
+// Company size (null for couples and one guest); null without a program or with options.
 function party() {
   if (!currentProgram() || optionsOf()) return null;
   const tariff = tariffOf();
-  return {guests: tariff && Math.min(Math.max(companyGuests, tariff.from), tariff.to), massage: massage && massageOffered()};
+  return {guests: tariff && Math.min(Math.max(companyGuests, tariff.from), tariff.to)};
 }
 // null: no price to show (a program with options, or broken price data).
 function priceAt(start) {
@@ -506,16 +503,14 @@ function sumLine(choice) {
   const price = priceAt(choice.start);
   if (price === null) return "";
   const chosen = party();
-  return (chosen.guests ? `Гостей: ${chosen.guests}. ` : "") + `Сумма на сайте: ${money(price)}`
-    + (chosen.massage ? `. Массаж: да, от ${money(PRICING.massage_from)} сверх суммы` : "");
+  return (chosen.guests ? `Гостей: ${chosen.guests}. ` : "") + `Сумма на сайте: ${money(price)}`;
 }
 // For the guest, in the summary above the form.
 function sumSummary(choice) {
   const price = choice ? priceAt(choice.start) : null;
   if (price === null) return "";
   const chosen = party();
-  return `<p>${chosen.guests ? guestsText(chosen.guests) + " — " : ""}${money(price)}</p>`
-    + (chosen.massage ? `<p>Массаж — от ${money(PRICING.massage_from)} сверх суммы, согласует администратор</p>` : "");
+  return `<p>${chosen.guests ? guestsText(chosen.guests) + " — " : ""}${money(price)}</p>`;
 }
 const MONTHS = ["январь","февраль","март","апрель","май","июнь","июль","август","сентябрь","октябрь","ноябрь","декабрь"];
 const MONTHS_OF = ["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"];
@@ -715,6 +710,14 @@ function connectForm(event) {
       if (event.target?.name === "phone") fixPhone();
     });
   } catch (error) {}
+  // Massage ticked on the site: preset once and never again, so the guest can untick it. The widget takes
+  // "Y", not true.
+  try {
+    if (massageAsked && fields.has(MASSAGE_FIELD)) {
+      massageAsked = false;
+      form.setValues({[MASSAGE_FIELD]: "Y"});
+    }
+  } catch (error) {}
   refresh();
 }
 window.addEventListener("b24:form:init", connectForm);
@@ -773,7 +776,6 @@ function renderOptions() {
 }
 
 const fewer = document.getElementById("pg-dec"), more = document.getElementById("pg-inc");
-const massageBox = document.getElementById("opt-massage");
 function renderParty(choice) {
   try {
     drawParty(choice);
@@ -796,9 +798,6 @@ function drawParty(choice) {
     fewer.setAttribute("aria-disabled", String(chosen.guests === tariff.from));
     more.setAttribute("aria-disabled", String(chosen.guests === tariff.to));
   }
-  document.getElementById("massage-row").hidden = document.getElementById("massage-note").hidden = !massageOffered();
-  massageBox.checked = chosen.massage;
-  write("opt-massage-price", "от " + money(PRICING.massage_from));
   const [full, morn, eve] = ["full", "morn", "eve"].map(rate => priceOf(programSelect.value, chosen.guests, rate));
   const sum = choice ? priceAt(choice.start) : full;
   if (![sum, morn, eve].every(Number.isFinite)) throw new Error("no price");
@@ -866,7 +865,6 @@ tubBox.addEventListener("change", () => { tub = tubBox.checked; refresh(); });
 dinnerBox.addEventListener("change", () => { dinner = dinnerBox.checked; refresh(); });
 fewer.addEventListener("click", () => changeGuests(-1));
 more.addEventListener("click", () => changeGuests(1));
-massageBox.addEventListener("change", () => { massage = massageBox.checked; refresh(); });
 document.getElementById("prev").onclick = () => { view = new Date(Date.UTC(view.getUTCFullYear(), view.getUTCMonth() - 1, 1)); refresh(); };
 document.getElementById("next").onclick = () => { view = new Date(Date.UTC(view.getUTCFullYear(), view.getUTCMonth() + 1, 1)); refresh(); };
 // Returning to the tab always re-checks: the stopwatch may have stood still while asleep,
@@ -1036,8 +1034,8 @@ def render(busy: dict, today: date, updated: datetime, *, read_started: int | No
     body = (BODY.replace("__UPDATED__", f"{updated:%d.%m %H:%M}").replace("__OFERTA__", OFERTA)
             .replace("__FORM_ID__", str(FORM_ID)).replace("__FORM_SEC__", FORM_SEC))
     pricing = {"weekday": WEEKDAY_PRICES, "tariffs": COMPANY_TARIFFS, "companies": COMPANY_PROGRAMS,
-               "massage": MASSAGE_PROGRAMS, "massage_from": MASSAGE_FROM,
-               "season": HOLIDAY_SEASON, "yearly": HOLIDAYS_YEARLY, "moved": HOLIDAYS_MOVED}
+               "massage": MASSAGE_PROGRAMS, "season": HOLIDAY_SEASON, "yearly": HOLIDAYS_YEARLY,
+               "moved": HOLIDAYS_MOVED}
     script = (SCRIPT.replace("__PROGRAMS__", json.dumps(PROGRAMS, ensure_ascii=False))
               .replace("__OPTIONS__", json.dumps(OPTIONS)).replace("__PRICING__", json.dumps(pricing))
               .replace("__FIXED_FULL__", json.dumps({str(d): len(fixed_starts([], d)) for d in DURATIONS}))
