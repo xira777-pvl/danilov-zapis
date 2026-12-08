@@ -50,7 +50,22 @@ PROGRAMS = (
     ("lugovye-travy", "205", "Женская — Бархатный пар · пар для каждого, 5–8 гостей", 360, 50_000, False),
     ("beregini", "207", "Женская — Берегини · пар для каждого, 9–14 гостей", 360, 80_000, True),
     ("horovod", "209", "Женская — Хоровод · общий пар, 9–14 гостей", 420, 50_000, True),
+    ("olga-serdce", "349", "С Ольгой Кузнецовой — Сердце женского круга · 4–7 гостий · 5 ч", 300, 30_000, False),
+    ("olga-sila", "351", "С Ольгой Кузнецовой — Сила природы. Сила Женщины · 4–7 гостий · 5 ч", 300, 32_000, False),
+    ("olga-uhod", "353", "С Ольгой Кузнецовой — Натуральный уход за телом · 4–7 гостий · 5 ч", 300, 33_000, False),
+    ("olga-antistress", "355", "С Ольгой Кузнецовой — Глубокий антистресс · одна гостья · 5 ч", 300, 30_000, False),
+    ("olga-detoks", "357", "С Ольгой Кузнецовой — Мягкий детокс тела и души · одна гостья · 5 ч", 300, 30_000, False),
 )
+# Programs where the guest also chooses guests, hot tub and dinner: guests from–to, price of each guest
+# above "from", hot tub, dinner per guest (0: included). Today these are Olga's author programs only,
+# and the «date is agreed with Olga» texts of the page are tied to this dict.
+OPTIONS = {
+    "olga-serdce": {"from": 4, "to": 7, "step": 3_000, "tub": 6_000, "dinner": 1_000},
+    "olga-sila": {"from": 4, "to": 7, "step": 3_500, "tub": 6_000, "dinner": 1_000},
+    "olga-uhod": {"from": 4, "to": 7, "step": 4_000, "tub": 6_000, "dinner": 1_000},
+    "olga-antistress": {"from": 1, "to": 1, "step": 0, "tub": 6_000, "dinner": 0},
+    "olga-detoks": {"from": 1, "to": 1, "step": 0, "tub": 6_000, "dinner": 0},
+}
 
 
 def busy_days(vs: list[dict]) -> dict[str, list[list[str]]]:
@@ -157,6 +172,19 @@ h2{font-size:17px;margin:0 0 12px}
 font:inherit;color:var(--ink);padding:9px 8px}
 .program select:focus-visible,.flex-choice select:focus-visible{outline:2px solid var(--green);outline-offset:2px}
 .flex-choice{margin-top:10px}
+.options{border:2px solid var(--line);border-radius:12px;padding:12px;margin-top:10px}
+.options [hidden]{display:none}
+.options fieldset{border:0;margin:0 0 6px;padding:0;min-inline-size:0}
+.options legend{font-weight:600;padding:0;margin-bottom:5px}
+.guests{display:flex;gap:8px}
+.guests button{flex:1;min-width:0;min-height:44px;font:inherit;border:2px solid var(--line);border-radius:8px;
+background:#fff;color:var(--ink);padding:0;cursor:pointer}
+.guests button.sel{border-color:var(--green);background:var(--free);font-weight:600}
+.options label{display:flex;align-items:center;gap:10px;min-height:44px;margin:0;font-weight:400;cursor:pointer}
+.options input{flex:none;width:20px;height:20px;margin:0;accent-color:var(--green)}
+.options label span{margin-left:auto;font-size:14px;color:var(--muted);white-space:nowrap}
+.guests button:focus-visible,.options input:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+#opt-total{font-weight:700;font-size:19px;margin:8px 0 0;white-space:nowrap}
 #form-status:empty{display:none}
 #stale-notice{color:var(--part-ink);margin:0 0 10px}
 #booking-crm{border:0;margin:0;padding:0;min-inline-size:0}
@@ -205,11 +233,28 @@ BODY = """
       <select id="program" aria-describedby="program-help">
         <option value="">Выберите программу</option>
       </select>
+      <div class="options" id="options" hidden>
+        <fieldset id="opt-guests">
+          <legend>Сколько гостий</legend>
+          <div class="guests">
+            <button type="button" id="opt-g4" aria-pressed="false">4</button>
+            <button type="button" id="opt-g5" aria-pressed="false">5</button>
+            <button type="button" id="opt-g6" aria-pressed="false">6</button>
+            <button type="button" id="opt-g7" aria-pressed="false">7</button>
+          </div>
+        </fieldset>
+        <label><input type="checkbox" id="opt-tub" autocomplete="off"> Горячий чан <span id="opt-tub-price"></span></label>
+        <label id="opt-dinner-row"><input type="checkbox" id="opt-dinner" autocomplete="off"> Ужин от хозяйки <span id="opt-dinner-price"></span></label>
+        <p class="note" id="opt-included" hidden>Ужин от хозяйки входит в программу.</p>
+        <p id="opt-total" aria-live="polite"></p>
+        <p class="note">Календарь показывает, когда свободна баня. Дату согласуем с Ольгой: администратор
+          уточнит у неё и ответит вам. Сумму подтвердит администратор.</p>
+      </div>
       <p class="note" id="program-help">Программы до 4 часов можно начать в 10:00 или 15:00, длинные — в 15:00.
         Для компаний от 9 гостей можно выбрать удобный час начала с 10:00 до 16:00, визит завершится к 22:00.
         Между визитами мы оставляем час на уборку.
         Утренний старт длинной программы в будни — по договорённости с администратором.</p>
-      <p class="note">В будни (пн–чт и утро пятницы) программы дешевле: утром примерно на 15%, вечером на 10%.
+      <p class="note" id="weekday-note">В будни (пн–чт и утро пятницы) программы дешевле: утром примерно на 15%, вечером на 10%.
         В праздничные дни — с 20 декабря по 10 января, а также в официальные праздники и перенесённые выходные —
         полная цена, без скидок.
         Точная цена — в карточке программы на <a href="https://danilovhouse.ru/">danilovhouse.ru</a>,
@@ -238,14 +283,14 @@ BODY = """
     </div>
     <p class="note">Время указано по Омску.</p>
     <p class="note">Календарь для ориентира, обновлён <span id="updated">__UPDATED__</span> (Омск). Записаться в нём нельзя:
-      оставьте заявку ниже, менеджер свяжется и подтвердит дату.</p>
+      оставьте заявку ниже, менеджер свяжется и согласует дату.</p>
   </div>
 
   <div class="card" id="form">
     <h2>Заявка</h2>
     <div class="selection" id="selection" aria-live="polite">Выберите программу, дату и время в календаре выше.</div>
     <div class="terms">
-      Заявка не бронирует дату: менеджер свяжется, подтвердит её и пришлёт ссылку на оплату.
+      Заявка не бронирует дату: менеджер свяжется, согласует её и пришлёт ссылку на оплату.
       <ul>
         <li>Дата держится за вами 24 часа после получения ссылки на оплату, но не дольше времени заезда.</li>
         <li>Бронь подтверждается оплатой, это принятие <a href="__OFERTA__" target="_blank" rel="noopener">договора-оферты</a>.</li>
@@ -276,6 +321,7 @@ let readStarted = PAGE_DATA.read_started, built = PAGE_DATA.built;
 let anchor = null, attempted = false, inflight = null, lost = false, resumed = false, resumeFailed = false;
 const OPEN = "__OPEN__", CLOSE = "__CLOSE__", FLEX_LAST_START = "__FLEX_LAST_START__";
 const PROGRAMS = new Map(__PROGRAMS__.map(([slug, id, label, duration, price, flex]) => [slug, {id, label, duration, price, flex}]));
+const OPTIONS = __OPTIONS__;
 const CRM_FIELDS = {
   date: "DEAL_UF_CRM_WISH_DATE",
   program: "DEAL_UF_CRM_WISH_PROGRAM",
@@ -301,9 +347,46 @@ const timeSelect = document.getElementById("start-time");
 for (const [slug, program] of PROGRAMS) {
   programSelect.add(new Option(program.label, slug));
 }
-const requestedProgram = new URLSearchParams(location.search).get("program");
+const requested = new URLSearchParams(location.search);
+const requestedProgram = requested.get("program");
 programSelect.value = PROGRAMS.has(requestedProgram) ? requestedProgram : "";
 const currentProgram = () => PROGRAMS.get(programSelect.value);
+const optionsOf = () => OPTIONS[programSelect.value] || null;
+// The choice made on the site (olga.html) comes in the address; anything unexpected means the default.
+let guests = 4, tub = false, dinner = false;
+if (optionsOf()) {
+  const {from, to, dinner: dinnerPrice} = optionsOf(), asked = requested.get("guests") || "";
+  guests = /^\d+$/.test(asked) && Number(asked) >= from && Number(asked) <= to ? Number(asked) : from;
+  tub = requested.get("tub") === "1";
+  dinner = dinnerPrice > 0 && requested.get("dinner") === "1";
+}
+const money = n => String(n).replace(/\B(?=(\d{3})+$)/g, " ") + " ₽";
+// What the guest has chosen within the current program; null for programs without options.
+function extras() {
+  const options = optionsOf();
+  if (!options) return null;
+  const count = Math.min(Math.max(guests, options.from), options.to), included = options.dinner === 0;
+  const withDinner = dinner && !included;
+  const total = currentProgram().price + options.step * (count - options.from)
+    + (tub ? options.tub : 0) + (withDinner ? options.dinner * count : 0);
+  return {guests: count, tub, dinner: withDinner, included, total};
+}
+// For the administrator, in the deal comment.
+function extrasLine() {
+  const chosen = extras();
+  if (!chosen) return "";
+  const yes = value => value ? "да" : "нет";
+  return `${chosen.guests === 1 ? "Гостья" : "Гостий"}: ${chosen.guests}, чан: ${yes(chosen.tub)}, `
+    + (chosen.included ? "ужин включён" : `ужин: ${yes(chosen.dinner)}`) + `. Сумма на сайте: ${money(chosen.total)}`;
+}
+// For the guest, in the summary above the form.
+function extrasSummary() {
+  const chosen = extras();
+  if (!chosen) return "";
+  const who = chosen.guests === 1 ? "одна гостья" : `${chosen.guests} ${chosen.guests < 5 ? "гостьи" : "гостий"}`;
+  const parts = [who, chosen.tub && "чан", chosen.included ? "ужин включён" : chosen.dinner && "ужин"];
+  return `<p>${parts.filter(Boolean).join(" · ")} — ${money(chosen.total)}</p>`;
+}
 const MONTHS = ["январь","февраль","март","апрель","май","июнь","июль","август","сентябрь","октябрь","ноябрь","декабрь"];
 const MONTHS_OF = ["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"];
 const WEEKDAYS = ["воскресенье","понедельник","вторник","среда","четверг","пятница","суббота"];
@@ -499,7 +582,7 @@ function connectForm(event) {
   }
   function setComment(choice) {
     const heading = isFlexible(currentProgram()) ? "Желаемое время" : "Желаемый слот";
-    const note = [`${heading}: ${choice.start}–${choice.end} (Омск)`, staleLine()].filter(Boolean).join("\n");
+    const note = [`${heading}: ${choice.start}–${choice.end} (Омск)`, extrasLine(), staleLine()].filter(Boolean).join("\n");
     const comment = form.values()[CRM_FIELDS.comment]?.[0] || "";
     const submitted = comment ? `${note}\n\n${comment}` : note;
     form.setValues({[CRM_FIELDS.comment]: submitted});
@@ -570,6 +653,30 @@ function renderFlexible(starts) {
   timeSelect.value = selectedStart === null ? "" : clock(selectedStart);
 }
 
+const guestButtons = [4, 5, 6, 7].map(count => [count, document.getElementById("opt-g" + count)]);
+const tubBox = document.getElementById("opt-tub"), dinnerBox = document.getElementById("opt-dinner");
+function renderOptions() {
+  const options = optionsOf(), chosen = extras();
+  document.getElementById("options").hidden = !chosen;
+  // Programs with options have no weekday price.
+  document.getElementById("weekday-note").hidden = Boolean(chosen);
+  if (!chosen) return;
+  document.getElementById("opt-guests").hidden = options.from === options.to;
+  document.getElementById("opt-dinner-row").hidden = chosen.included;
+  document.getElementById("opt-included").hidden = !chosen.included;
+  for (const [count, button] of guestButtons) {
+    button.className = count === chosen.guests ? "sel" : "";
+    button.setAttribute("aria-pressed", String(count === chosen.guests));
+  }
+  tubBox.checked = chosen.tub;
+  dinnerBox.checked = chosen.dinner;
+  document.getElementById("opt-tub-price").textContent = "+" + money(options.tub);
+  document.getElementById("opt-dinner-price").textContent = `+${money(options.dinner)} с гостьи`;
+  // A live region: written only when the sum changes, not on every timed refresh.
+  const total = document.getElementById("opt-total"), text = "Сумма: " + money(chosen.total);
+  if (total.textContent !== text) total.textContent = text;
+}
+
 function refresh() {
   const now = Date.now(), program = currentProgram(), flexible = isFlexible(program);
   if (selected && state(new Date(selected + "T00:00:00Z"), now) === "past") selected = null;
@@ -580,10 +687,11 @@ function refresh() {
   render(now);
   syncForm(choice);
   renderFlexible(starts);
+  renderOptions();
   document.getElementById("stale-notice").hidden = !isStale();
   const panel = document.getElementById("slots"), summary = document.getElementById("selection");
   const info = document.getElementById("info");
-  const programLine = program ? `<strong>${program.label}</strong>` : "";
+  const programLine = program ? `<strong>${program.label}</strong>${extrasSummary()}` : "";
   panel.replaceChildren();
   if (!selected) {
     info.textContent = "Выберите дату и время.";
@@ -615,12 +723,16 @@ function refresh() {
     panel.appendChild(el);
   }
   const timeLine = choice ? `<strong>${choice.label || "Время"} ${choice.start}–${choice.end} (Омск)</strong>` : "";
-  const nextStep = choice && program ? "Оставьте контакты ниже. Менеджер подтвердит запись."
+  const nextStep = choice && optionsOf() ? "Оставьте контакты ниже. Дату согласуем с Ольгой: заявка — ещё не бронь. Администратор уточнит у Ольги и ответит вам."
+    : choice && program ? "Оставьте контакты ниже. Менеджер подтвердит запись."
     : choice ? "Выберите программу над календарём." : nextChoice;
   summary.innerHTML = `Ваш выбор<strong>${title}</strong>${timeLine}${programLine}<p>${nextStep}</p>`;
   return choice;
 }
 programSelect.addEventListener("change", () => { lost = false; refresh(); });
+for (const [count, button] of guestButtons) button.addEventListener("click", () => { guests = count; refresh(); });
+tubBox.addEventListener("change", () => { tub = tubBox.checked; refresh(); });
+dinnerBox.addEventListener("change", () => { dinner = dinnerBox.checked; refresh(); });
 timeSelect.addEventListener("change", () => {
   selectedStart = timeSelect.value ? minutes(timeSelect.value) : null;
   lost = false;
@@ -795,6 +907,7 @@ def render(busy: dict, today: date, updated: datetime, *, read_started: int | No
     body = (BODY.replace("__UPDATED__", f"{updated:%d.%m %H:%M}").replace("__OFERTA__", OFERTA)
             .replace("__FORM_ID__", str(FORM_ID)).replace("__FORM_SEC__", FORM_SEC))
     script = (SCRIPT.replace("__PROGRAMS__", json.dumps(PROGRAMS, ensure_ascii=False))
+              .replace("__OPTIONS__", json.dumps(OPTIONS))
               .replace("__OPEN__", OPEN).replace("__CLOSE__", CLOSE)
               .replace("__FLEX_LAST_START__", FLEX_LAST_START)
               .replace("__FORM_ID__", str(FORM_ID)).replace("__FORM_SEC__", FORM_SEC)
