@@ -3,8 +3,7 @@
 Public booking page for «В гостях у Даниловых»: a read-only availability calendar built
 from Bitrix CRM deals, with the Bitrix CRM request form embedded below it.
 
-The public calendar contains fixed slot availability and available hourly starts by
-program duration. Deal details stay in Bitrix.
+The public calendar contains available starts by visit duration. Deal details stay in Bitrix.
 
 ## Role of this repository: warm standby
 
