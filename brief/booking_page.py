@@ -1,7 +1,7 @@
 """Public booking page: a read-only availability calendar over the Bitrix CRM form.
 
 Busy time comes from CRM deals («Время записи» + «Длительность, часов»). The public
-page contains fixed slot availability and available hourly starts by visit duration.
+page contains available starts by visit duration.
 The guest chooses a program and time, then requests confirmation through the form.
 
 Usage: python -m brief.booking_page <out.html>   (needs BITRIX_WEBHOOK_URL)
@@ -20,13 +20,15 @@ from brief.dates import OMSK, omsk_today
 DAYS_AHEAD = 62
 OPEN, CLOSE = "10:00", "22:00"
 FLEX_LAST_START = "16:00"
+EVENING_LAST_START = "18:00"
 FORM_ID, FORM_SEC = 29, "49w4ka"  # CRM form «Заявка на запись (страница с календарём)»
 FORM_LOADER = "https://cdn-ru.bitrix24.ru/b38758868/crm/form/loader_29.js"
 SITE = "https://danilovhouse.ru"
 OFERTA = f"{SITE}/oferta.html"
 # Public catalog order; IDs refer to the Bitrix «Желаемая программа» (UF_CRM_WISH_PROGRAM) options.
 # Tuple: (slug, Bitrix option ID, label, minutes, base price, flexible start). Flexible start
-# (any free hour 10:00–16:00) is for groups of 9–14 guests; the rest use the fixed slots.
+# (any free hour 10:00–16:00) is for groups of 9–14 guests; the rest start at 10:00 or at an evening
+# hour (fixed_starts).
 PROGRAMS = (
     ("vdvoem-zaglyanut", "167", "Вдвоём — Заглянуть в гости · 2,5 ч", 150, 20_000, False),
     ("vdvoem-pogostit", "169", "Вдвоём — Погостить · 3,5 ч", 210, 25_000, False),
@@ -143,16 +145,45 @@ def hourly_starts(busy: list[tuple[int, int]], duration: int) -> list[str]:
             if _can_fit(start, start + duration, busy)]
 
 
+def fixed_starts(busy: list[tuple[int, int]], duration: int) -> list[str]:
+    """Starts of a program without the flexible flag: 10:00, or an evening hour, over by closing.
+
+    A visit holds at least its whole window from SLOTS, so a day takes one morning and one evening visit.
+    """
+    (_, _, _, morning_end), (_, _, evening, evening_end) = SLOTS
+    opening, closing, evening, last = (_minutes(t) for t in (OPEN, CLOSE, evening, EVENING_LAST_START))
+    starts = []
+    if opening + duration <= closing and _can_fit(opening, max(opening + duration, _minutes(morning_end)), busy):
+        starts.append(opening)
+    # A long morning visit moves the evening to the first whole hour after its cleanup, even past the last start.
+    opens = max([evening] + [-(-(end + CLEANUP) // 60) * 60 for start, end in busy if start < evening])
+    for start in [*range(evening, last + 1, 60), *([opens] if opens > last else [])]:
+        if (start + duration <= closing
+                and _can_fit(start, max(start + duration, _minutes(evening_end)), busy)
+                # A short evening visit that is already over does not open the evening again.
+                and all(booked_start < evening for booked_start, booked_end in busy if booked_end <= start)):
+            starts.append(start)
+    return [_clock(start) for start in starts]
+
+
+def _durations(flexible: bool) -> list[int]:
+    return sorted({duration for _, _, _, duration, _, flex in PROGRAMS if flex is flexible})
+
+
 def availability(busy: dict[str, list[list[str]]], today: date) -> dict[str, dict]:
-    """Publish derived availability only, without the underlying occupied intervals."""
-    durations = sorted({duration for _, _, _, duration, _, flex in PROGRAMS if flex})
+    """Publish derived availability only, without the underlying occupied intervals.
+
+    "starts" are for flexible programs, "fixed" for the rest. "slots" is read only by tabs opened
+    before "fixed" appeared (2026-12-08).
+    """
     out = {}
     for i in range(DAYS_AHEAD):
         day = (today + timedelta(days=i)).isoformat()
         spans = [(_minutes(start), _minutes(end)) for start, end in busy.get(day, [])]
         out[day] = {
             "slots": day_slots(spans),
-            "starts": {str(duration): hourly_starts(spans, duration) for duration in durations},
+            "starts": {str(duration): hourly_starts(spans, duration) for duration in _durations(True)},
+            "fixed": {str(duration): fixed_starts(spans, duration) for duration in _durations(False)},
         }
     return out
 
@@ -212,8 +243,7 @@ font:inherit;font-size:15px;border:2px solid transparent;cursor:pointer;padding:
 .slot{font:inherit;text-align:left;border:2px solid var(--line);border-radius:12px;padding:12px;background:var(--free);color:var(--ink);cursor:pointer}
 .slot span,.slot small{display:block}
 .slot-name{font-weight:600}.slot-time{font-size:19px;margin:4px 0}.slot small{font-size:13px;color:var(--free-ink)}
-.slot:disabled{background:var(--past);color:var(--muted);cursor:default}.slot:disabled small{color:var(--muted)}
-.slot.sel{border-color:var(--green)}.slot:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+.slot.sel{border-color:var(--green);background:var(--green);color:#fff}.slot.sel small{color:#fff}.slot:focus-visible{outline:2px solid var(--green);outline-offset:2px}
 .selection{padding:14px;border:2px solid var(--green);border-radius:12px;background:var(--free);margin-bottom:14px}
 .selection strong{display:block;font-size:20px;margin:4px 0}.selection p{font-size:14px;margin:6px 0 0}
 .note{font-size:13px;color:var(--muted);margin:8px 0 0}
@@ -250,10 +280,10 @@ BODY = """
         <p class="note">Календарь показывает, когда свободна баня. Дату согласуем с Ольгой: администратор
           уточнит у неё и ответит вам. Сумму подтвердит администратор.</p>
       </div>
-      <p class="note" id="program-help">Программы до 4 часов можно начать в 10:00 или 15:00, длинные — в 15:00.
-        Для компаний от 9 гостей можно выбрать удобный час начала с 10:00 до 16:00, визит завершится к 22:00.
-        Между визитами мы оставляем час на уборку.
-        Утренний старт длинной программы в будни — по договорённости с администратором.</p>
+      <p class="note" id="program-help">Утром визит начинается в 10:00. Вечером начало можно выбрать:
+        в 15:00, 16:00, 17:00 или 18:00 — так, чтобы программа завершилась к 22:00.
+        Для компаний от 9 гостей можно выбрать удобный час начала с 10:00 до 16:00.
+        Между визитами мы оставляем час на уборку, поэтому после длинной утренней программы вечер начинается позже.</p>
       <p class="note" id="weekday-note">В будни (пн–чт и утро пятницы) программы дешевле: утром примерно на 15%, вечером на 10%.
         В праздничные дни — с 20 декабря по 10 января, а также в официальные праздники и перенесённые выходные —
         полная цена, без скидок.
@@ -274,7 +304,7 @@ BODY = """
       <span><i style="background:var(--busy)"></i>нет свободного времени</span>
     </div>
     <div class="info" id="info" aria-live="polite">Выберите дату и время.</div>
-    <div class="slots" id="slots" aria-label="Слоты на выбранную дату"></div>
+    <div class="slots" id="slots" aria-label="Время начала на выбранную дату"></div>
     <div class="flex-choice" id="flex-choice" hidden>
       <label for="start-time">Время начала</label>
       <select id="start-time">
@@ -322,6 +352,8 @@ let anchor = null, attempted = false, inflight = null, lost = false, resumed = f
 const OPEN = "__OPEN__", CLOSE = "__CLOSE__", FLEX_LAST_START = "__FLEX_LAST_START__";
 const PROGRAMS = new Map(__PROGRAMS__.map(([slug, id, label, duration, price, flex]) => [slug, {id, label, duration, price, flex}]));
 const OPTIONS = __OPTIONS__;
+// Number of starts on an empty day by duration, programs without the flexible flag.
+const FIXED_FULL = __FIXED_FULL__;
 const CRM_FIELDS = {
   date: "DEAL_UF_CRM_WISH_DATE",
   program: "DEAL_UF_CRM_WISH_PROGRAM",
@@ -396,34 +428,28 @@ const localMidnight = day => Date.parse(`${day}T00:00:00+06:00`);
 const minutes = time => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
 const clock = minute => [Math.floor(minute / 60), minute % 60].map(n => String(n).padStart(2, "0")).join(":");
 const isFlexible = program => program?.flex === true;
-const fits = (program, slot) => !program || program.duration <= minutes(slot.end) - minutes(slot.start);
+const halfOfDay = start => start === OPEN ? "Утро" : "Вечер";
 const nextMinute = (day, now) => Math.floor((now - localMidnight(day)) / 60000) + 1;
-function slotStatus(day, slot, program, now) {
-  if (!fits(program, slot)) return "Для программ до " + (minutes(slot.end) - minutes(slot.start)) / 60 + " ч";
-  if (!slot.available) return "Занят";
-  if (minutes(slot.start) < nextMinute(day, now)) return "Время прошло";
-  return "";
-}
-function flexStarts(day, duration, now) {
+function startsOf(day, program, now) {
   const earliest = nextMinute(day, now);
-  return (DAYS[day]?.starts[duration] || []).filter(time => minutes(time) >= earliest);
+  return (DAYS[day]?.[program.flex ? "starts" : "fixed"][program.duration] || []).filter(time => minutes(time) >= earliest);
 }
-const someFlexTime = (day, now) => Object.keys(DAYS[day].starts)
-  .some(duration => flexStarts(day, duration, now).length > 0);
+const someTime = (day, now) => [...PROGRAMS.values()].some(program => startsOf(day, program, now).length > 0);
 function state(d, now) {
   const day = iso(d), data = DAYS[day], program = currentProgram();
   if (!data || localMidnight(day) + 86400000 <= now) return "past";
   if (isFlexible(program)) {
-    const starts = flexStarts(day, program.duration, now);
+    const starts = startsOf(day, program, now);
     if (!starts.length) return "busy";
     const latest = Math.min(minutes(FLEX_LAST_START), minutes(CLOSE) - program.duration);
     const fullDayCount = Math.floor((latest - minutes(OPEN)) / 60) + 1;
     return starts.length === fullDayCount ? "free" : "part";
   }
-  const compatible = data.slots.filter(slot => fits(program, slot));
-  const count = compatible.filter(slot => !slotStatus(day, slot, program, now)).length;
-  if (count) return count === compatible.length ? "free" : "part";
-  return !program && someFlexTime(day, now) ? "part" : "busy";
+  // Without a program the day is judged by the shortest one.
+  const duration = program?.duration || Math.min(...Object.keys(FIXED_FULL));
+  const count = startsOf(day, {duration}, now).length;
+  if (count === FIXED_FULL[duration]) return "free";
+  return count || !program && someTime(day, now) ? "part" : "busy";
 }
 let first, lastMonth, view = null, selected = null, selectedStart = null, nativeForm = null;
 function setBounds() {
@@ -454,8 +480,8 @@ const HHMM = /^\d{2}:\d{2}$/, ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 const validSlot = slot => slot && typeof slot.id === "string" && typeof slot.label === "string"
   && HHMM.test(slot.start) && HHMM.test(slot.end) && typeof slot.available === "boolean";
 const validDay = data => data && Array.isArray(data.slots) && data.slots.length > 0 && data.slots.every(validSlot)
-  && data.starts && typeof data.starts === "object"
-  && Object.values(data.starts).every(list => Array.isArray(list) && list.every(time => HHMM.test(time)));
+  && [data.starts, data.fixed].every(lists => lists && typeof lists === "object"
+    && Object.values(lists).every(list => Array.isArray(list) && list.every(time => HHMM.test(time))));
 function validAnswer(next) {
   if (next?.version !== 1 || !Number.isInteger(next.read_started) || !Number.isInteger(next.built)
       || next.read_started > next.built || next.built < built
@@ -504,14 +530,11 @@ function fetchSelf() {
 }
 
 function activeChoice(now) {
-  if (!selected || selectedStart === null) return null;
   const program = currentProgram();
-  if (isFlexible(program)) {
-    if (!flexStarts(selected, program.duration, now).includes(clock(selectedStart))) return null;
-    return {start: clock(selectedStart), end: clock(selectedStart + program.duration)};
-  }
-  return DAYS[selected].slots.find(slot => minutes(slot.start) === selectedStart &&
-    !slotStatus(selected, slot, program, now)) || null;
+  if (!selected || selectedStart === null || !program) return null;
+  const start = clock(selectedStart);
+  if (!startsOf(selected, program, now).includes(start)) return null;
+  return {start, end: clock(selectedStart + program.duration), label: isFlexible(program) ? "" : halfOfDay(start)};
 }
 
 function crmSelection() {
@@ -682,11 +705,10 @@ function refresh() {
   if (selected && state(new Date(selected + "T00:00:00Z"), now) === "past") selected = null;
   const choice = activeChoice(now);
   if (!choice) selectedStart = null;
-  const data = DAYS[selected];
-  const starts = flexible && data ? flexStarts(selected, program.duration, now) : [];
+  const starts = selected && program ? startsOf(selected, program, now) : [];
   render(now);
   syncForm(choice);
-  renderFlexible(starts);
+  renderFlexible(flexible ? starts : []);
   renderOptions();
   document.getElementById("stale-notice").hidden = !isStale();
   const panel = document.getElementById("slots"), summary = document.getElementById("selection");
@@ -700,32 +722,29 @@ function refresh() {
   }
   const d = new Date(selected + "T00:00:00Z");
   const title = `${d.getUTCDate()} ${MONTHS_OF[d.getUTCMonth()]} ${d.getUTCFullYear()}, ${WEEKDAYS[d.getUTCDay()]}`;
-  const fixed = flexible ? [] : data.slots;
-  const freeFixed = fixed.some(slot => !slotStatus(selected, slot, program, now));
-  const needsProgram = !program && !freeFixed && someFlexTime(selected, now);
-  const nextChoice = lost && !choice ? LOST_TEXT : starts.length ? "Укажите время начала." : freeFixed ? "Выберите свободный слот."
-    : needsProgram ? "Выберите программу для компании от 9 гостей, чтобы увидеть свободное время начала."
+  const needsProgram = !program && someTime(selected, now);
+  const nextChoice = lost && !choice ? LOST_TEXT
+    : starts.length ? (flexible ? "Укажите время начала." : "Выберите время начала.")
+    : needsProgram ? "Выберите программу, чтобы увидеть свободное время начала."
     : "Подходящего свободного времени нет. Выберите другую дату.";
   info.innerHTML = `<b>${title}</b>. ${nextChoice}`;
-  for (const slot of fixed) {
-    const el = document.createElement("button"), chosen = slot.id === choice?.id;
-    el.type = "button"; el.dataset.slotId = slot.id;
+  for (const start of flexible ? [] : starts) {
+    const el = document.createElement("button"), chosen = start === choice?.start;
+    el.type = "button"; el.dataset.start = start;
     el.className = "slot" + (chosen ? " sel" : "");
-    const unavailable = slotStatus(selected, slot, program, now);
-    el.disabled = Boolean(unavailable);
     el.setAttribute("aria-pressed", String(chosen));
-    const status = unavailable || (chosen ? "Выбран" : "Свободен");
-    el.innerHTML = `<span class="slot-name">${slot.label}</span><span class="slot-time">${slot.start}–${slot.end}</span><small>${status}</small>`;
+    const end = clock(minutes(start) + program.duration);
+    el.innerHTML = `<span class="slot-name">${halfOfDay(start)}</span><span class="slot-time">${start}</span><small>до ${end}</small>`;
     el.onclick = () => {
-      if (!slotStatus(selected, slot, currentProgram(), Date.now())) { selectedStart = minutes(slot.start); lost = false; }
+      if (startsOf(selected, program, Date.now()).includes(start)) { selectedStart = minutes(start); lost = false; }
       refresh();
     };
     panel.appendChild(el);
   }
   const timeLine = choice ? `<strong>${choice.label || "Время"} ${choice.start}–${choice.end} (Омск)</strong>` : "";
   const nextStep = choice && optionsOf() ? "Оставьте контакты ниже. Дату согласуем с Ольгой: заявка — ещё не бронь. Администратор уточнит у Ольги и ответит вам."
-    : choice && program ? "Оставьте контакты ниже. Менеджер подтвердит запись."
-    : choice ? "Выберите программу над календарём." : nextChoice;
+    : choice ? "Оставьте контакты ниже. Менеджер подтвердит запись."
+    : needsProgram ? "Выберите программу над календарём." : nextChoice;
   summary.innerHTML = `Ваш выбор<strong>${title}</strong>${timeLine}${programLine}<p>${nextStep}</p>`;
   return choice;
 }
@@ -908,6 +927,7 @@ def render(busy: dict, today: date, updated: datetime, *, read_started: int | No
             .replace("__FORM_ID__", str(FORM_ID)).replace("__FORM_SEC__", FORM_SEC))
     script = (SCRIPT.replace("__PROGRAMS__", json.dumps(PROGRAMS, ensure_ascii=False))
               .replace("__OPTIONS__", json.dumps(OPTIONS))
+              .replace("__FIXED_FULL__", json.dumps({str(d): len(fixed_starts([], d)) for d in _durations(False)}))
               .replace("__OPEN__", OPEN).replace("__CLOSE__", CLOSE)
               .replace("__FLEX_LAST_START__", FLEX_LAST_START)
               .replace("__FORM_ID__", str(FORM_ID)).replace("__FORM_SEC__", FORM_SEC)
