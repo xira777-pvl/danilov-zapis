@@ -65,6 +65,41 @@ OPTIONS = {
     "olga-antistress": {"from": 1, "to": 1, "step": 0, "tub": 6_000, "dinner": 0},
     "olga-detoks": {"from": 1, "to": 1, "step": 0, "tub": 6_000, "dinner": 0},
 }
+# Prices of all other programs: change here and on the site together (docs/HOSTING.md, «Prices and holidays»).
+# The price in PROGRAMS is the full one: weekends, holidays and Friday from 15:00.
+WEEKDAY_PRICES = {  # (morning, evening) of a working day
+    "vdvoem-zaglyanut": (17_000, 18_000),
+    "vdvoem-pogostit": (21_000, 22_500),
+    "vdvoem-uzhin": (27_000, 29_000),
+    "vdvoem-do-zvezd": (34_000, 36_000),
+    "odin-dlya-sebya": (17_000, 18_000),
+    "odin-vosem-masel": (21_000, 22_500),
+    "odin-ves-vecher": (30_000, 31_500),
+}
+# Companies: guests from–to, how many the price covers, full / morning / evening price, each guest above "incl".
+COMPANY_TARIFFS = {
+    "common-3-8": {"from": 3, "to": 8, "incl": 4, "full": 30_000, "morn": 25_500, "eve": 27_000, "step": 3_000},
+    "common-9-14": {"from": 9, "to": 14, "incl": 9, "full": 50_000, "morn": 42_500, "eve": 45_000, "step": 3_000},
+    "each-3-4": {"from": 3, "to": 4, "incl": 4, "full": 40_000, "morn": 34_000, "eve": 36_000, "step": 0},
+    "each-5-8": {"from": 5, "to": 8, "incl": 5, "full": 50_000, "morn": 42_500, "eve": 45_000, "step": 7_500},
+    "each-9-14": {"from": 9, "to": 14, "incl": 9, "full": 80_000, "morn": 68_000, "eve": 72_000, "step": 7_500},
+}
+COMPANY_PROGRAMS = {
+    "druzhny-par": "common-3-8", "muzhskaya-zakalka": "common-3-8", "deviche-teplo": "common-3-8",
+    "bolshaya-kompaniya": "common-9-14", "artel": "common-9-14", "horovod": "common-9-14",
+    "blizkiy-krug": "each-3-4", "krepkiy-par": "each-3-4", "zhenskaya-stihiya": "each-3-4",
+    "semeyny-sbor": "each-5-8", "druzhina": "each-5-8", "lugovye-travy": "each-5-8",
+    "bolshoy-stol": "each-9-14", "sila-ognya": "each-9-14", "beregini": "each-9-14",
+}
+# Massage is only noted in the request; its price is never added to the sum.
+MASSAGE_PROGRAMS = ("vdvoem-uzhin", "vdvoem-do-zvezd", "odin-ves-vecher")
+MASSAGE_FROM = 10_000
+# Days with the full price besides weekends.
+HOLIDAY_SEASON = ("12-20", "01-10")  # both days included
+HOLIDAYS_YEARLY = ("02-23", "03-08", "05-01", "05-09", "06-12", "11-04")
+# Days off moved to a working day by the yearly government decree (1187 of 17.09.2026 for 2027):
+# add next year's days each autumn.
+HOLIDAYS_MOVED = ("2027-02-22", "2027-05-03", "2027-05-10", "2027-06-14", "2027-11-05")
 
 
 def busy_days(vs: list[dict]) -> dict[str, list[list[str]]]:
@@ -207,7 +242,11 @@ background:#fff;color:var(--ink);padding:0;cursor:pointer}
 .options input{flex:none;width:20px;height:20px;margin:0;accent-color:var(--green)}
 .options label span{margin-left:auto;font-size:14px;color:var(--muted);white-space:nowrap}
 .guests button:focus-visible,.options input:focus-visible{outline:2px solid var(--green);outline-offset:2px}
-#opt-total{font-weight:700;font-size:19px;margin:8px 0 0;white-space:nowrap}
+#opt-total,#price-line{font-weight:700;font-size:19px;margin:8px 0 0;white-space:nowrap}
+.stepper{align-items:center}.stepper button{flex:0 0 56px;font-size:20px}.stepper button[aria-disabled=true]{opacity:.35;cursor:default}
+.stepper span{flex:1;text-align:center;font-weight:600}
+.slot small b{font-weight:600;white-space:nowrap}
+#massage-note{margin:0}
 #form-status:empty{display:none}
 #stale-notice{color:var(--part-ink);margin:0 0 10px}
 #booking-crm{border:0;margin:0;padding:0;min-inline-size:0}
@@ -272,14 +311,27 @@ BODY = """
         <p class="note">Календарь показывает, когда свободна баня. Дату согласуем с Ольгой: администратор
           уточнит у неё и ответит вам. Сумму подтвердит администратор.</p>
       </div>
+      <div class="options" id="price-box" hidden>
+        <fieldset id="party-guests">
+          <legend>Сколько вас</legend>
+          <div class="guests stepper">
+            <button type="button" id="pg-dec" aria-label="Меньше гостей">−</button>
+            <span id="pg-n" aria-live="polite"></span>
+            <button type="button" id="pg-inc" aria-label="Больше гостей">+</button>
+          </div>
+        </fieldset>
+        <label id="massage-row"><input type="checkbox" id="opt-massage" autocomplete="off"> Массаж <span id="opt-massage-price"></span></label>
+        <p class="note" id="massage-note">В сумму не входит: согласует администратор.</p>
+        <p id="price-line" aria-live="polite"></p>
+        <p class="note" id="price-weekdays"></p>
+      </div>
       <p class="note" id="program-help">Утром программы начинаются в 10:00, короткие на 2,5 часа — ещё и в 11:00.
         Вечером начало можно выбрать: в 15:00, 16:00, 17:00 или 18:00 — так, чтобы программа завершилась к 22:00.
         Между визитами мы оставляем час на уборку, поэтому после длинной утренней программы вечер начинается позже.</p>
       <p class="note" id="weekday-note">В будни (пн–чт и утро пятницы) программы дешевле: утром примерно на 15%, вечером на 10%.
         В праздничные дни — с 20 декабря по 10 января, а также в официальные праздники и перенесённые выходные —
         полная цена, без скидок.
-        Точная цена — в карточке программы на <a href="https://danilovhouse.ru/">danilovhouse.ru</a>,
-        итоговую сумму подтвердит администратор.</p>
+        Цена для выбранного времени — на кнопках начала; итоговую сумму подтвердит администратор.</p>
     </div>
     <h2>Свободные даты</h2>
     <p class="note" id="stale-notice" role="status" hidden>Расписание могло измениться. Точное время подтвердит менеджер.</p>
@@ -337,6 +389,7 @@ let anchor = null, attempted = false, inflight = null, lost = false, resumed = f
 const EVENING = "__EVENING__";
 const PROGRAMS = new Map(__PROGRAMS__.map(([slug, id, label, duration, price]) => [slug, {id, label, duration, price}]));
 const OPTIONS = __OPTIONS__;
+const PRICING = __PRICING__;
 // Number of starts on an empty day by duration.
 const FIXED_FULL = __FIXED_FULL__;
 // Without a program the day is judged by the shortest one: if it does not fit, nothing does.
@@ -370,6 +423,8 @@ const requestedProgram = requested.get("program");
 programSelect.value = PROGRAMS.has(requestedProgram) ? requestedProgram : "";
 const currentProgram = () => PROGRAMS.get(programSelect.value);
 const optionsOf = () => OPTIONS[programSelect.value] || null;
+const tariffOf = () => PRICING.tariffs[PRICING.companies[programSelect.value]] || null;
+const massageOffered = () => PRICING.massage.includes(programSelect.value);
 // The choice made on the site (olga.html) comes in the address; anything unexpected means the default.
 let guests = 4, tub = false, dinner = false;
 if (optionsOf()) {
@@ -378,6 +433,15 @@ if (optionsOf()) {
   tub = requested.get("tub") === "1";
   dinner = dinnerPrice > 0 && requested.get("dinner") === "1";
 }
+// The same for company programs and massage. 4 guests, clamped to the range of a company program, is the
+// number its base price covers.
+let companyGuests = 4, massage = false;
+// Prices are a helper, here and below: whatever is wrong with them, the page works and the request goes through.
+try {
+  const tariff = tariffOf(), asked = requested.get("guests") || "";
+  if (tariff && /^\d+$/.test(asked) && Number(asked) >= tariff.from && Number(asked) <= tariff.to) companyGuests = Number(asked);
+  massage = massageOffered() && requested.get("massage") === "1";
+} catch (error) {}
 const money = n => String(n).replace(/\B(?=(\d{3})+$)/g, " ") + " ₽";
 // What the guest has chosen within the current program; null for programs without options.
 function extras() {
@@ -404,6 +468,54 @@ function extrasSummary() {
   const who = chosen.guests === 1 ? "одна гостья" : `${chosen.guests} ${chosen.guests < 5 ? "гостьи" : "гостий"}`;
   const parts = [who, chosen.tub && "чан", chosen.included ? "ужин включён" : chosen.dinner && "ужин"];
   return `<p>${parts.filter(Boolean).join(" · ")} — ${money(chosen.total)}</p>`;
+}
+// The price of a visit depends on the day and the start: weekends, holidays and Friday evening are full.
+function rateOf(day, start) {
+  const monthDay = day.slice(5), weekday = new Date(day + "T00:00:00Z").getUTCDay(), morning = start < minutes(EVENING);
+  const holiday = monthDay >= PRICING.season[0] || monthDay <= PRICING.season[1]
+    || PRICING.yearly.includes(monthDay) || PRICING.moved.includes(day);
+  if (holiday || weekday === 0 || weekday === 6 || (weekday === 5 && !morning)) return "full";
+  return morning ? "morn" : "eve";
+}
+// null: a program with options (its sum is in extras()) or an unknown one.
+function priceOf(slug, guests, rate) {
+  if (!PROGRAMS.has(slug) || OPTIONS[slug]) return null;
+  const tariff = PRICING.tariffs[PRICING.companies[slug]];
+  if (tariff) return tariff[rate] + tariff.step * Math.max(0, guests - tariff.incl);
+  const [morn, eve] = PRICING.weekday[slug];
+  return {full: PROGRAMS.get(slug).price, morn, eve}[rate];
+}
+// Company size (null for couples and one guest) and massage; null without a program or with options.
+function party() {
+  if (!currentProgram() || optionsOf()) return null;
+  const tariff = tariffOf();
+  return {guests: tariff && Math.min(Math.max(companyGuests, tariff.from), tariff.to), massage: massage && massageOffered()};
+}
+// null: no price to show (a program with options, or broken price data).
+function priceAt(start) {
+  try {
+    const price = priceOf(programSelect.value, party()?.guests, rateOf(selected, minutes(start)));
+    return Number.isFinite(price) ? price : null;
+  } catch (error) {
+    return null;
+  }
+}
+const guestsText = count => `${count} ${count < 5 ? "гостя" : "гостей"}`;
+// For the administrator, in the deal comment.
+function sumLine(choice) {
+  const price = priceAt(choice.start);
+  if (price === null) return "";
+  const chosen = party();
+  return (chosen.guests ? `Гостей: ${chosen.guests}. ` : "") + `Сумма на сайте: ${money(price)}`
+    + (chosen.massage ? `. Массаж: да, от ${money(PRICING.massage_from)} сверх суммы` : "");
+}
+// For the guest, in the summary above the form.
+function sumSummary(choice) {
+  const price = choice ? priceAt(choice.start) : null;
+  if (price === null) return "";
+  const chosen = party();
+  return `<p>${chosen.guests ? guestsText(chosen.guests) + " — " : ""}${money(price)}</p>`
+    + (chosen.massage ? `<p>Массаж — от ${money(PRICING.massage_from)} сверх суммы, согласует администратор</p>` : "");
 }
 const MONTHS = ["январь","февраль","март","апрель","май","июнь","июль","август","сентябрь","октябрь","ноябрь","декабрь"];
 const MONTHS_OF = ["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"];
@@ -575,7 +687,7 @@ function connectForm(event) {
     } catch (error) {}
   }
   function setComment(choice) {
-    const note = [`Желаемый слот: ${choice.start}–${choice.end} (Омск)`, extrasLine(), staleLine()].filter(Boolean).join("\n");
+    const note = [`Желаемый слот: ${choice.start}–${choice.end} (Омск)`, extrasLine() || sumLine(choice), staleLine()].filter(Boolean).join("\n");
     const comment = form.values()[CRM_FIELDS.comment]?.[0] || "";
     const submitted = comment ? `${note}\n\n${comment}` : note;
     form.setValues({[CRM_FIELDS.comment]: submitted});
@@ -660,6 +772,46 @@ function renderOptions() {
   if (total.textContent !== text) total.textContent = text;
 }
 
+const fewer = document.getElementById("pg-dec"), more = document.getElementById("pg-inc");
+const massageBox = document.getElementById("opt-massage");
+function renderParty(choice) {
+  try {
+    drawParty(choice);
+  } catch (error) {
+    document.getElementById("price-box").hidden = true;
+  }
+}
+function drawParty(choice) {
+  const chosen = party(), tariff = tariffOf();
+  document.getElementById("price-box").hidden = !chosen;
+  if (!chosen) return;
+  // Live regions: written only when the text changes, not on every timed refresh.
+  const write = (id, text) => {
+    const el = document.getElementById(id);
+    if (el.textContent !== text) el.textContent = text;
+  };
+  document.getElementById("party-guests").hidden = !tariff;
+  if (tariff) {
+    write("pg-n", guestsText(chosen.guests));
+    fewer.setAttribute("aria-disabled", String(chosen.guests === tariff.from));
+    more.setAttribute("aria-disabled", String(chosen.guests === tariff.to));
+  }
+  document.getElementById("massage-row").hidden = document.getElementById("massage-note").hidden = !massageOffered();
+  massageBox.checked = chosen.massage;
+  write("opt-massage-price", "от " + money(PRICING.massage_from));
+  const [full, morn, eve] = ["full", "morn", "eve"].map(rate => priceOf(programSelect.value, chosen.guests, rate));
+  const sum = choice ? priceAt(choice.start) : full;
+  if (![sum, morn, eve].every(Number.isFinite)) throw new Error("no price");
+  write("price-line", "Сумма: " + money(sum));
+  write("price-weekdays", `В будни: утром ${money(morn)}, вечером ${money(eve)}`);
+  document.getElementById("price-weekdays").hidden = Boolean(choice);
+}
+function changeGuests(step) {
+  const {from, to} = tariffOf();
+  companyGuests = Math.min(Math.max(party().guests + step, from), to);
+  refresh();
+}
+
 function refresh() {
   const now = Date.now(), program = currentProgram();
   if (selected && state(new Date(selected + "T00:00:00Z"), now) === "past") selected = null;
@@ -669,10 +821,11 @@ function refresh() {
   render(now);
   syncForm(choice);
   renderOptions();
+  renderParty(choice);
   document.getElementById("stale-notice").hidden = !isStale();
   const panel = document.getElementById("slots"), summary = document.getElementById("selection");
   const info = document.getElementById("info");
-  const programLine = program ? `<strong>${program.label}</strong>${extrasSummary()}` : "";
+  const programLine = program ? `<strong>${program.label}</strong>${extrasSummary()}${sumSummary(choice)}` : "";
   panel.replaceChildren();
   if (!selected) {
     info.textContent = "Выберите дату и время.";
@@ -692,8 +845,8 @@ function refresh() {
     el.type = "button"; el.dataset.start = start;
     el.className = "slot" + (chosen ? " sel" : "");
     el.setAttribute("aria-pressed", String(chosen));
-    const end = clock(minutes(start) + program.duration);
-    el.innerHTML = `<span class="slot-name">${halfOfDay(start)}</span><span class="slot-time">${start}</span><small>до ${end}</small>`;
+    const end = clock(minutes(start) + program.duration), price = priceAt(start);
+    el.innerHTML = `<span class="slot-name">${halfOfDay(start)}</span><span class="slot-time">${start}</span><small>до ${end}${price === null ? "" : ` · <b>${money(price)}</b>`}</small>`;
     el.onclick = () => {
       if (startsOf(selected, program.duration, Date.now()).includes(start)) { selectedStart = minutes(start); lost = false; }
       refresh();
@@ -711,6 +864,9 @@ programSelect.addEventListener("change", () => { lost = false; refresh(); });
 for (const [count, button] of guestButtons) button.addEventListener("click", () => { guests = count; refresh(); });
 tubBox.addEventListener("change", () => { tub = tubBox.checked; refresh(); });
 dinnerBox.addEventListener("change", () => { dinner = dinnerBox.checked; refresh(); });
+fewer.addEventListener("click", () => changeGuests(-1));
+more.addEventListener("click", () => changeGuests(1));
+massageBox.addEventListener("change", () => { massage = massageBox.checked; refresh(); });
 document.getElementById("prev").onclick = () => { view = new Date(Date.UTC(view.getUTCFullYear(), view.getUTCMonth() - 1, 1)); refresh(); };
 document.getElementById("next").onclick = () => { view = new Date(Date.UTC(view.getUTCFullYear(), view.getUTCMonth() + 1, 1)); refresh(); };
 // Returning to the tab always re-checks: the stopwatch may have stood still while asleep,
@@ -879,8 +1035,11 @@ def render(busy: dict, today: date, updated: datetime, *, read_started: int | No
     days = availability(busy, today)
     body = (BODY.replace("__UPDATED__", f"{updated:%d.%m %H:%M}").replace("__OFERTA__", OFERTA)
             .replace("__FORM_ID__", str(FORM_ID)).replace("__FORM_SEC__", FORM_SEC))
+    pricing = {"weekday": WEEKDAY_PRICES, "tariffs": COMPANY_TARIFFS, "companies": COMPANY_PROGRAMS,
+               "massage": MASSAGE_PROGRAMS, "massage_from": MASSAGE_FROM,
+               "season": HOLIDAY_SEASON, "yearly": HOLIDAYS_YEARLY, "moved": HOLIDAYS_MOVED}
     script = (SCRIPT.replace("__PROGRAMS__", json.dumps(PROGRAMS, ensure_ascii=False))
-              .replace("__OPTIONS__", json.dumps(OPTIONS))
+              .replace("__OPTIONS__", json.dumps(OPTIONS)).replace("__PRICING__", json.dumps(pricing))
               .replace("__FIXED_FULL__", json.dumps({str(d): len(fixed_starts([], d)) for d in DURATIONS}))
               .replace("__EVENING__", SLOTS[1][2])
               .replace("__FORM_ID__", str(FORM_ID)).replace("__FORM_SEC__", FORM_SEC)
