@@ -24,6 +24,10 @@ FORM_ID, FORM_SEC = 29, "49w4ka"  # CRM form «Заявка на запись (�
 FORM_LOADER = "https://cdn-ru.bitrix24.ru/b38758868/crm/form/loader_29.js"
 SITE = "https://danilovhouse.ru"
 OFERTA = f"{SITE}/oferta.html"
+# Bitrix option IDs of Mikhail's journeys, the only place they are written: fill them in from the output of
+# tools/add_mikhail_programs.py --apply (plan docs/plans/2026-12-10-mikhail-journeys-launch.md, X2).
+# PLACEHOLDERS until then: the page must not be released with them (test_journey_ids_are_bitrix_options).
+JOURNEY_IDS = {"taezhnyj-les": "371", "citrusovyj-sad": "373"}
 # Public catalog order; IDs refer to the Bitrix «Желаемая программа» (UF_CRM_WISH_PROGRAM) options.
 # Tuple: (slug, Bitrix option ID, label, minutes, base price).
 PROGRAMS = (
@@ -54,6 +58,9 @@ PROGRAMS = (
     ("olga-uhod", "353", "С Ольгой Кузнецовой — Натуральный уход за телом · 4–7 гостий · 5 ч", 300, 33_000),
     ("olga-antistress", "355", "С Ольгой Кузнецовой — Глубокий антистресс · одна гостья · 5 ч", 300, 30_000),
     ("olga-detoks", "357", "С Ольгой Кузнецовой — Мягкий детокс тела и души · одна гостья · 5 ч", 300, 30_000),
+    ("taezhnyj-les", JOURNEY_IDS["taezhnyj-les"], "С Михаилом — Таёжный лес · до 8 гостей · 4 ч", 240, 35_000),
+    ("citrusovyj-sad", JOURNEY_IDS["citrusovyj-sad"], "С Михаилом — Цитрусовый сад · до 8 гостей · 4 ч",
+     240, 35_000),
 )
 # Programs where the guest also chooses guests, hot tub and dinner: guests from–to, price of each guest
 # above "from", hot tub, dinner per guest (0: included). Today these are Olga's author programs only,
@@ -91,6 +98,12 @@ COMPANY_PROGRAMS = {
     "semeyny-sbor": "each-5-8", "druzhina": "each-5-8", "lugovye-travy": "each-5-8",
     "bolshoy-stol": "each-9-14", "sila-ognya": "each-9-14", "beregini": "each-9-14",
 }
+# Mikhail's author programs («journeys»): one price any day and any start, priced like a company (the page
+# merges this tariff into its company prices); repeated on the site's puteshestviya.html. Kept apart from
+# COMPANY_TARIFFS, which the site's kompanii.js mirrors. The page tells a journey by JOURNEY_PROGRAMS alone,
+# never by the price data.
+JOURNEY_TARIFF = {"from": 4, "to": 8, "incl": 4, "full": 35_000, "morn": 35_000, "eve": 35_000, "step": 3_500}
+JOURNEY_PROGRAMS = ("taezhnyj-les", "citrusovyj-sad")
 # Programs the site links with &massage=1: the page then ticks the massage checkbox of the Bitrix form.
 MASSAGE_PROGRAMS = ("vdvoem-uzhin", "vdvoem-do-zvezd", "odin-ves-vecher")
 # Days with the full price besides weekends.
@@ -386,6 +399,10 @@ const EVENING = "__EVENING__";
 const PROGRAMS = new Map(__PROGRAMS__.map(([slug, id, label, duration, price]) => [slug, {id, label, duration, price}]));
 const OPTIONS = __OPTIONS__;
 const PRICING = __PRICING__;
+// Mikhail's journeys: no weekday price, «до 4 гостей» at the lower bound. Separate from PRICING, so the
+// display rules hold whatever is wrong with the prices.
+const JOURNEYS = __JOURNEYS__;
+const isJourney = () => JOURNEYS.includes(programSelect.value);
 // Number of starts on an empty day by duration.
 const FIXED_FULL = __FIXED_FULL__;
 // Without a program the day is judged by the shortest one: if it does not fit, nothing does.
@@ -498,19 +515,24 @@ function priceAt(start) {
   }
 }
 const guestsText = count => `${count} ${count < 5 ? "гостя" : "гостей"}`;
+// A journey's price covers any company up to its lower bound: «до 4 гостей». Reads the tariff, so it is
+// called only where the prices are known to work.
+const upTo = count => isJourney() && count === tariffOf()?.from;
+const partyText = count => upTo(count) ? `до ${count} гостей` : guestsText(count);
 // For the administrator, in the deal comment.
 function sumLine(choice) {
   const price = priceAt(choice.start);
   if (price === null) return "";
   const chosen = party();
-  return (chosen.guests ? `Гостей: ${chosen.guests}. ` : "") + `Сумма на сайте: ${money(price)}`;
+  return (chosen.guests ? `Гостей: ${upTo(chosen.guests) ? "до " : ""}${chosen.guests}. ` : "")
+    + `Сумма на сайте: ${money(price)}`;
 }
 // For the guest, in the summary above the form.
 function sumSummary(choice) {
   const price = choice ? priceAt(choice.start) : null;
   if (price === null) return "";
   const chosen = party();
-  return `<p>${chosen.guests ? guestsText(chosen.guests) + " — " : ""}${money(price)}</p>`;
+  return `<p>${chosen.guests ? partyText(chosen.guests) + " — " : ""}${money(price)}</p>`;
 }
 const MONTHS = ["январь","февраль","март","апрель","май","июнь","июль","август","сентябрь","октябрь","ноябрь","декабрь"];
 const MONTHS_OF = ["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"];
@@ -756,8 +778,8 @@ const tubBox = document.getElementById("opt-tub"), dinnerBox = document.getEleme
 function renderOptions() {
   const options = optionsOf(), chosen = extras();
   document.getElementById("options").hidden = !chosen;
-  // Programs with options have no weekday price.
-  document.getElementById("weekday-note").hidden = Boolean(chosen);
+  // Programs with options and journeys have no weekday price. Outside the price protection: no PRICING here.
+  document.getElementById("weekday-note").hidden = Boolean(chosen) || isJourney();
   if (!chosen) return;
   document.getElementById("opt-guests").hidden = options.from === options.to;
   document.getElementById("opt-dinner-row").hidden = chosen.included;
@@ -794,7 +816,7 @@ function drawParty(choice) {
   };
   document.getElementById("party-guests").hidden = !tariff;
   if (tariff) {
-    write("pg-n", guestsText(chosen.guests));
+    write("pg-n", partyText(chosen.guests));
     fewer.setAttribute("aria-disabled", String(chosen.guests === tariff.from));
     more.setAttribute("aria-disabled", String(chosen.guests === tariff.to));
   }
@@ -803,7 +825,7 @@ function drawParty(choice) {
   if (![sum, morn, eve].every(Number.isFinite)) throw new Error("no price");
   write("price-line", "Сумма: " + money(sum));
   write("price-weekdays", `В будни: утром ${money(morn)}, вечером ${money(eve)}`);
-  document.getElementById("price-weekdays").hidden = Boolean(choice);
+  document.getElementById("price-weekdays").hidden = Boolean(choice) || isJourney();
 }
 function changeGuests(step) {
   const {from, to} = tariffOf();
@@ -1033,11 +1055,14 @@ def render(busy: dict, today: date, updated: datetime, *, read_started: int | No
     days = availability(busy, today)
     body = (BODY.replace("__UPDATED__", f"{updated:%d.%m %H:%M}").replace("__OFERTA__", OFERTA)
             .replace("__FORM_ID__", str(FORM_ID)).replace("__FORM_SEC__", FORM_SEC))
-    pricing = {"weekday": WEEKDAY_PRICES, "tariffs": COMPANY_TARIFFS, "companies": COMPANY_PROGRAMS,
+    # Journeys are priced as one more company tariff; which programs are journeys goes separately.
+    pricing = {"weekday": WEEKDAY_PRICES, "tariffs": {**COMPANY_TARIFFS, "journey-4-8": JOURNEY_TARIFF},
+               "companies": {**COMPANY_PROGRAMS, **{slug: "journey-4-8" for slug in JOURNEY_PROGRAMS}},
                "massage": MASSAGE_PROGRAMS, "season": HOLIDAY_SEASON, "yearly": HOLIDAYS_YEARLY,
                "moved": HOLIDAYS_MOVED}
     script = (SCRIPT.replace("__PROGRAMS__", json.dumps(PROGRAMS, ensure_ascii=False))
               .replace("__OPTIONS__", json.dumps(OPTIONS)).replace("__PRICING__", json.dumps(pricing))
+              .replace("__JOURNEYS__", json.dumps(JOURNEY_PROGRAMS))
               .replace("__FIXED_FULL__", json.dumps({str(d): len(fixed_starts([], d)) for d in DURATIONS}))
               .replace("__EVENING__", SLOTS[1][2])
               .replace("__FORM_ID__", str(FORM_ID)).replace("__FORM_SEC__", FORM_SEC)
