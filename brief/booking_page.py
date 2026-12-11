@@ -38,21 +38,14 @@ PROGRAMS = (
     ("odin-dlya-sebya", "175", "Для одного — Только для себя · 2,5 ч", 150, 20_000),
     ("odin-vosem-masel", "177", "Для одного — Восемь масел · 3,5 ч", 210, 25_000),
     ("odin-ves-vecher", "179", "Для одного — Роскошь тишины · 5 ч", 300, 35_000),
-    ("druzhny-par", "181", "Смешанная — Дружный пар · общий пар, 3–8 гостей", 300, 30_000),
-    ("blizkiy-krug", "183", "Смешанная — Близкий круг · пар для каждого, 3–4 гостя", 360, 40_000),
-    ("semeyny-sbor", "185", "Смешанная — Семейный сбор · пар для каждого, 5–8 гостей", 360, 50_000),
-    ("bolshoy-stol", "187", "Смешанная — Большой стол · пар для каждого, 9–14 гостей", 360, 80_000),
-    ("bolshaya-kompaniya", "189", "Смешанная — Большая компания · общий пар, 9–14 гостей", 420, 50_000),
-    ("muzhskaya-zakalka", "191", "Мужская — Мужская закалка · общий пар, 3–8 гостей", 300, 30_000),
-    ("krepkiy-par", "193", "Мужская — Крепкий пар · пар для каждого, 3–4 гостя", 360, 40_000),
-    ("druzhina", "195", "Мужская — Дружина · пар для каждого, 5–8 гостей", 360, 50_000),
-    ("sila-ognya", "197", "Мужская — Сила огня · пар для каждого, 9–14 гостей", 360, 80_000),
-    ("artel", "199", "Мужская — Братство · общий пар, 9–14 гостей", 420, 50_000),
-    ("deviche-teplo", "201", "Женская — Девичье тепло · общий пар, 3–8 гостей", 300, 30_000),
-    ("zhenskaya-stihiya", "203", "Женская — Женская стихия · пар для каждого, 3–4 гостя", 360, 40_000),
-    ("lugovye-travy", "205", "Женская — Бархатный пар · пар для каждого, 5–8 гостей", 360, 50_000),
-    ("beregini", "207", "Женская — Берегини · пар для каждого, 9–14 гостей", 360, 80_000),
-    ("horovod", "209", "Женская — Хоровод · общий пар, 9–14 гостей", 420, 50_000),
+    # Companies (owner, 11.12.2026): one program per audience and kind of steam, 3–14 guests each. The minutes are
+    # those of 4 guests, the company the page starts with; the visit length follows the guests (COMPANY_MINUTES).
+    ("druzhny-par", "181", "Смешанная — Дружный пар · общий пар, 3–14 гостей", 300, 30_000),
+    ("blizkiy-krug", "183", "Смешанная — Близкий круг · пар для каждого, 3–14 гостей", 300, 40_000),
+    ("muzhskaya-zakalka", "191", "Мужская — Мужская закалка · общий пар, 3–14 гостей", 300, 30_000),
+    ("sila-ognya", "197", "Мужская — Сила огня · пар для каждого, 3–14 гостей", 300, 40_000),
+    ("deviche-teplo", "201", "Женская — Девичье тепло · общий пар, 3–14 гостей", 300, 30_000),
+    ("zhenskaya-stihiya", "203", "Женская — Женская стихия · пар для каждого, 3–14 гостей", 300, 40_000),
     ("olga-serdce", "349", "С Ольгой Кузнецовой — Сердце женского круга · 4–7 гостий · 5 ч", 300, 30_000),
     ("olga-sila", "351", "С Ольгой Кузнецовой — Сила природы. Сила Женщины · 4–7 гостий · 5 ч", 300, 32_000),
     ("olga-uhod", "353", "С Ольгой Кузнецовой — Натуральный уход за телом · 4–7 гостий · 5 ч", 300, 33_000),
@@ -83,20 +76,37 @@ WEEKDAY_PRICES = {  # (morning, evening) of a working day
     "odin-vosem-masel": (21_000, 22_500),
     "odin-ves-vecher": (30_000, 31_500),
 }
-# Companies: guests from–to, how many the price covers, full / morning / evening price, each guest above "incl".
+# Companies: kind of steam, guests from–to, how many the price covers, full / morning / evening price, each guest
+# above "incl". The site's assets/js/kompanii.js (KP_TARIFFS) mirrors this table.
 COMPANY_TARIFFS = {
-    "common-3-8": {"from": 3, "to": 8, "incl": 4, "full": 30_000, "morn": 25_500, "eve": 27_000, "step": 3_000},
-    "common-9-14": {"from": 9, "to": 14, "incl": 9, "full": 50_000, "morn": 42_500, "eve": 45_000, "step": 3_000},
-    "each-3-4": {"from": 3, "to": 4, "incl": 4, "full": 40_000, "morn": 34_000, "eve": 36_000, "step": 0},
-    "each-5-8": {"from": 5, "to": 8, "incl": 5, "full": 50_000, "morn": 42_500, "eve": 45_000, "step": 7_500},
-    "each-9-14": {"from": 9, "to": 14, "incl": 9, "full": 80_000, "morn": 68_000, "eve": 72_000, "step": 7_500},
+    "common-3-8": {"kind": "common", "from": 3, "to": 8, "incl": 4, "full": 30_000, "morn": 25_500, "eve": 27_000,
+                   "step": 3_000},
+    "common-9-14": {"kind": "common", "from": 9, "to": 14, "incl": 9, "full": 50_000, "morn": 42_500, "eve": 45_000,
+                    "step": 3_000},
+    "each-3-4": {"kind": "each", "from": 3, "to": 4, "incl": 4, "full": 40_000, "morn": 34_000, "eve": 36_000,
+                 "step": 0},
+    "each-5-8": {"kind": "each", "from": 5, "to": 8, "incl": 5, "full": 50_000, "morn": 42_500, "eve": 45_000,
+                 "step": 7_500},
+    "each-9-14": {"kind": "each", "from": 9, "to": 14, "incl": 9, "full": 80_000, "morn": 68_000, "eve": 72_000,
+                  "step": 7_500},
 }
+# Kind of steam of each company program: the tariff is the one of that kind for the number of guests (kpTariffKey).
 COMPANY_PROGRAMS = {
-    "druzhny-par": "common-3-8", "muzhskaya-zakalka": "common-3-8", "deviche-teplo": "common-3-8",
-    "bolshaya-kompaniya": "common-9-14", "artel": "common-9-14", "horovod": "common-9-14",
-    "blizkiy-krug": "each-3-4", "krepkiy-par": "each-3-4", "zhenskaya-stihiya": "each-3-4",
-    "semeyny-sbor": "each-5-8", "druzhina": "each-5-8", "lugovye-travy": "each-5-8",
-    "bolshoy-stol": "each-9-14", "sila-ognya": "each-9-14", "beregini": "each-9-14",
+    "druzhny-par": "common", "blizkiy-krug": "each", "muzhskaya-zakalka": "common", "sila-ognya": "each",
+    "deviche-teplo": "common", "zhenskaya-stihiya": "each",
+}
+COMPANY_GUESTS = (3, 14)  # from–to, every company program
+# Guests an address of a kept company program starts with when it has no &guests= (others: 4): «Сила огня» was the
+# group of 9–14 before the merge, so its old links keep meaning 9.
+COMPANY_START_GUESTS = {"sila-ognya": 9}
+# Visit length by guests, the same for both kinds of steam (owner, 11.12.2026): (up to N guests, minutes).
+COMPANY_MINUTES = ((4, 300), (8, 360), (14, 420))
+# Addresses of the company programs merged on 11.12.2026 (site links, ads, chats): old slug -> (program, guests
+# preselected when the address has no &guests=, the lower bound of the old program).
+PROGRAM_REDIRECTS = {
+    "bolshaya-kompaniya": ("druzhny-par", 9), "semeyny-sbor": ("blizkiy-krug", 5), "bolshoy-stol": ("blizkiy-krug", 9),
+    "artel": ("muzhskaya-zakalka", 9), "krepkiy-par": ("sila-ognya", 3), "druzhina": ("sila-ognya", 5),
+    "horovod": ("deviche-teplo", 9), "lugovye-travy": ("zhenskaya-stihiya", 5), "beregini": ("zhenskaya-stihiya", 9),
 }
 # Mikhail's author programs («journeys»): one price any day and any start, priced like a company (the page
 # merges this tariff into its company prices); repeated on the site's puteshestviya.html. Kept apart from
@@ -104,6 +114,9 @@ COMPANY_PROGRAMS = {
 # never by the price data.
 JOURNEY_TARIFF = {"from": 4, "to": 8, "incl": 4, "full": 35_000, "morn": 35_000, "eve": 35_000, "step": 3_500}
 JOURNEY_PROGRAMS = ("taezhnyj-les", "citrusovyj-sad")
+# Number of guests of the programs for a fixed number of people, written to «Количество гостей» of the deal.
+FIXED_GUESTS = {"vdvoem-zaglyanut": 2, "vdvoem-pogostit": 2, "vdvoem-uzhin": 2, "vdvoem-do-zvezd": 2,
+                "odin-dlya-sebya": 1, "odin-vosem-masel": 1, "odin-ves-vecher": 1}
 # Programs the site links with &massage=1: the page then ticks the massage checkbox of the Bitrix form.
 MASSAGE_PROGRAMS = ("vdvoem-uzhin", "vdvoem-do-zvezd", "odin-ves-vecher")
 # Days with the full price besides weekends.
@@ -205,7 +218,7 @@ def fixed_starts(busy: list[tuple[int, int]], duration: int) -> list[str]:
     return [_clock(start) for start in starts]
 
 
-DURATIONS = sorted({duration for _, _, _, duration, _ in PROGRAMS})
+DURATIONS = sorted({duration for _, _, _, duration, _ in PROGRAMS} | {minutes for _, minutes in COMPANY_MINUTES})
 
 
 def availability(busy: dict[str, list[list[str]]], today: date) -> dict[str, dict]:
@@ -403,6 +416,12 @@ const PRICING = __PRICING__;
 // display rules hold whatever is wrong with the prices.
 const JOURNEYS = __JOURNEYS__;
 const isJourney = () => JOURNEYS.includes(programSelect.value);
+// Company programs: guests from–to and the visit length by guests ([up to N guests, minutes]). Not price data:
+// the calendar follows the guests whatever is wrong with the prices.
+const COMPANY = __COMPANY__;
+const isCompany = () => COMPANY.programs.includes(programSelect.value);
+// Addresses of the merged company programs: old slug -> [program, guests when the address has none].
+const REDIRECTS = new Map(Object.entries(__REDIRECTS__));
 // Number of starts on an empty day by duration.
 const FIXED_FULL = __FIXED_FULL__;
 // Without a program the day is judged by the shortest one: if it does not fit, nothing does.
@@ -418,6 +437,17 @@ const PHONE_FIELD = "CONTACT_PHONE";
 const PHONE_HINT = "Номер после +7, например 908 123-45-67";
 // The form's own massage checkbox, a helper too: it fills the deal field the masseur accounting reads.
 const MASSAGE_FIELD = "DEAL_UF_CRM_ADD_MASSAGE";
+// Deal fields the page fills when form 29 has them (owner, 11.12.2026), helpers too: a form without one of them
+// still sends the request. Names and value formats: docs/HOSTING.md, «Form 29: fields filled by the page».
+// «Время записи» is never written: a start in the deal holds the public calendar, so only the administrator sets
+// it; the wished start goes in the comment («Желаемый слот»).
+const VISIT_FIELDS = {
+  hours: "DEAL_UF_CRM_VISIT_HOURS",     // «Длительность, часов»: "6", "2.5"
+  guests: "DEAL_UF_CRM_1790612208228",  // «Количество гостей», a string: "7", "до 4", "2"
+  sum: "DEAL_OPPORTUNITY",              // deal sum in rubles, if the form offers it: "60000"
+};
+// Guests of the programs for a fixed number of people (couples, one guest): for «Количество гостей» only.
+const FIXED_GUESTS = __FIXED_GUESTS__;
 // A Russian mobile typed without the country code (the widget reads 10 digits starting with 9
 // as a +90... number) is rewritten to +7. Anything else returns null and is left alone.
 // "8" is narrowed to "89": no country code starts with 89, while real foreign numbers start with 8.
@@ -434,11 +464,27 @@ for (const [slug, program] of PROGRAMS) {
   programSelect.add(new Option(program.label, slug));
 }
 const requested = new URLSearchParams(location.search);
-const requestedProgram = requested.get("program");
+const [requestedProgram, redirectGuests] = REDIRECTS.get(requested.get("program")) || [requested.get("program"), null];
 programSelect.value = PROGRAMS.has(requestedProgram) ? requestedProgram : "";
 const currentProgram = () => PROGRAMS.get(programSelect.value);
 const optionsOf = () => OPTIONS[programSelect.value] || null;
-const tariffOf = () => PRICING.tariffs[PRICING.companies[programSelect.value]] || null;
+const clamp = (count, range) => Math.min(Math.max(count, range.from), range.to);
+// The tariff of a program for a number of guests: a journey names its own; a company's is the one of its kind of
+// steam that covers the guests (the site's kompanii.js, kpTariffKey).
+function tariffOf(slug = programSelect.value, count = companyGuests) {
+  const name = PRICING.companies[slug];
+  if (typeof name !== "string") return null;
+  return PRICING.tariffs[name] || Object.values(PRICING.tariffs).find(
+    tariff => tariff.kind === name && tariff.from <= count && count <= tariff.to) || null;
+}
+// Guests from–to of the current program: a company's from COMPANY, a journey's from its tariff; null otherwise.
+const rangeOf = () => isCompany() ? COMPANY : tariffOf();
+// Visit length of the current program in minutes (undefined without one); a company's follows its guests.
+function lengthOf() {
+  if (!isCompany()) return currentProgram()?.duration;
+  const count = clamp(companyGuests, COMPANY);
+  return COMPANY.minutes.find(([upTo]) => count <= upTo)[1];
+}
 // The choice made on the site (olga.html) comes in the address; anything unexpected means the default.
 let guests = 4, tub = false, dinner = false;
 if (optionsOf()) {
@@ -447,13 +493,15 @@ if (optionsOf()) {
   tub = requested.get("tub") === "1";
   dinner = dinnerPrice > 0 && requested.get("dinner") === "1";
 }
-// The same for company programs and the massage. 4 guests, clamped to the range of a company program, is the
-// number its base price covers.
-let companyGuests = 4, massageAsked = false;
+// The same for company programs, journeys and the massage. 4 guests (clamped to the range of a journey) is the
+// number the base price covers; an old company address means the lower bound of its old program, and so does
+// the address of a kept company program whose old range did not hold 4 (COMPANY.start).
+const startGuests = Object.keys(COMPANY.start).includes(requestedProgram) ? COMPANY.start[requestedProgram] : 4;
+let companyGuests = redirectGuests || startGuests, massageAsked = false;
 // Prices are a helper, here and below: whatever is wrong with them, the page works and the request goes through.
 try {
-  const tariff = tariffOf(), asked = requested.get("guests") || "";
-  if (tariff && /^\d+$/.test(asked) && Number(asked) >= tariff.from && Number(asked) <= tariff.to) companyGuests = Number(asked);
+  const range = rangeOf(), asked = requested.get("guests") || "";
+  if (range && /^\d+$/.test(asked) && Number(asked) >= range.from && Number(asked) <= range.to) companyGuests = Number(asked);
   massageAsked = PRICING.massage.includes(requestedProgram) && requested.get("massage") === "1";
 } catch (error) {}
 const money = n => String(n).replace(/\B(?=(\d{3})+$)/g, " ") + " ₽";
@@ -494,7 +542,7 @@ function rateOf(day, start) {
 // null: a program with options (its sum is in extras()) or an unknown one.
 function priceOf(slug, guests, rate) {
   if (!PROGRAMS.has(slug) || OPTIONS[slug]) return null;
-  const tariff = PRICING.tariffs[PRICING.companies[slug]];
+  const tariff = tariffOf(slug, guests);
   if (tariff) return tariff[rate] + tariff.step * Math.max(0, guests - tariff.incl);
   const [morn, eve] = PRICING.weekday[slug];
   return {full: PROGRAMS.get(slug).price, morn, eve}[rate];
@@ -502,8 +550,8 @@ function priceOf(slug, guests, rate) {
 // Company size (null for couples and one guest); null without a program or with options.
 function party() {
   if (!currentProgram() || optionsOf()) return null;
-  const tariff = tariffOf();
-  return {guests: tariff && Math.min(Math.max(companyGuests, tariff.from), tariff.to)};
+  const range = rangeOf();
+  return {guests: range && clamp(companyGuests, range)};
 }
 // null: no price to show (a program with options, or broken price data).
 function priceAt(start) {
@@ -534,6 +582,20 @@ function sumSummary(choice) {
   const chosen = party();
   return `<p>${chosen.guests ? partyText(chosen.guests) + " — " : ""}${money(price)}</p>`;
 }
+// What the page knows of the chosen visit, as the deal fields take it; "" for what it does not know.
+function visitValues(choice) {
+  const fixed = FIXED_GUESTS[programSelect.value];
+  const values = {hours: String(lengthOf() / 60), guests: Number.isInteger(fixed) ? String(fixed) : "", sum: ""};
+  // Guests and sum come from the prices too: whatever is wrong there, the hours still go.
+  try {
+    const chosen = extras();
+    if (chosen) return {...values, guests: String(chosen.guests), sum: String(chosen.total)};
+    const count = party()?.guests, price = priceAt(choice.start);
+    if (count) values.guests = (upTo(count) ? "до " : "") + count;
+    if (price !== null) values.sum = String(price);
+  } catch (error) {}
+  return values;
+}
 const MONTHS = ["январь","февраль","март","апрель","май","июнь","июль","август","сентябрь","октябрь","ноябрь","декабрь"];
 const MONTHS_OF = ["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"];
 const WEEKDAYS = ["воскресенье","понедельник","вторник","среда","четверг","пятница","суббота"];
@@ -551,7 +613,7 @@ function startsOf(day, duration, now) {
 function state(d, now) {
   const day = iso(d);
   if (!DAYS[day] || localMidnight(day) + 86400000 <= now) return "past";
-  const duration = currentProgram()?.duration || SHORTEST, count = startsOf(day, duration, now).length;
+  const duration = lengthOf() || SHORTEST, count = startsOf(day, duration, now).length;
   return !count ? "busy" : count === FIXED_FULL[duration] ? "free" : "part";
 }
 let first, lastMonth, view = null, selected = null, selectedStart = null, nativeForm = null;
@@ -633,8 +695,8 @@ function activeChoice(now) {
   const program = currentProgram();
   if (!selected || selectedStart === null || !program) return null;
   const start = clock(selectedStart);
-  if (!startsOf(selected, program.duration, now).includes(start)) return null;
-  return {start, end: clock(selectedStart + program.duration)};
+  if (!startsOf(selected, lengthOf(), now).includes(start)) return null;
+  return {start, end: clock(selectedStart + lengthOf())};
 }
 
 function crmSelection() {
@@ -644,6 +706,7 @@ function crmSelection() {
   };
 }
 
+const FIELDS_TEXT = "Не удалось передать выбор в заявку. Обновите страницу и попробуйте снова.";
 function syncForm(choice) {
   if (!nativeForm) return;
   const expected = crmSelection();
@@ -654,7 +717,7 @@ function syncForm(choice) {
   const actual = nativeForm.values();
   const fieldsMatch = Object.entries(expected).every(([name, value]) => (actual[name]?.[0] || "") === value);
   crm.disabled = !fieldsMatch || !currentProgram() || !choice;
-  formStatus.textContent = !fieldsMatch ? "Не удалось передать выбор в заявку. Обновите страницу и попробуйте снова."
+  formStatus.textContent = !fieldsMatch ? FIELDS_TEXT
     : lost && !choice ? LOST_TEXT : "";
 }
 
@@ -668,10 +731,13 @@ function connectForm(event) {
   }
   nativeForm = form;
   const phoneField = fields.get(PHONE_FIELD);
+  // Only the visit fields the form has: the widget drops a value of a field it does not hold.
+  const visitFields = Object.entries(VISIT_FIELDS).filter(([, name]) => fields.has(name));
   // The fields stay visible to Bitrix validation and serialization. The calendar
   // supplies their value, so guests can change date and program in one place.
   queueMicrotask(() => {
-    const syncedLabels = [fields.get(CRM_FIELDS.date).label, fields.get(CRM_FIELDS.program).label];
+    const syncedLabels = [CRM_FIELDS.date, CRM_FIELDS.program, ...visitFields.map(([, name]) => name)]
+      .map(name => fields.get(name).label);
     for (const label of crm.querySelectorAll(".b24-form-control-label")) {
       if (syncedLabels.includes(label.textContent.trim().replace(/\s*\*$/, ""))) {
         label.closest(".b24-form-field").dataset.bookingSynced = "";
@@ -683,6 +749,8 @@ function connectForm(event) {
     restoreComment?.();
     // The form waits for this promise before it reads the values and sends them.
     data.promise = (async () => {
+      // Nothing of an earlier attempt is sent again: the visit fields are written anew below, or stay empty.
+      clearVisit();
       // The value read after this promise is the one sent, so CRM always gets the fixed phone.
       fixPhone();
       // Always asks for the newest copy (one fetch per request; a standby pull or a switch-time
@@ -692,6 +760,11 @@ function connectForm(event) {
       const choice = refresh();
       if (lost) throw new Error(LOST_TEXT);
       if (crm.disabled || !choice) throw new Error("Выберите программу, дату и доступное время.");
+      const values = fillVisit(choice);
+      if (!visitHeld(values)) {
+        formStatus.textContent = FIELDS_TEXT;
+        throw new Error(FIELDS_TEXT);
+      }
       setComment(choice);
     })();
   });
@@ -702,6 +775,44 @@ function connectForm(event) {
       const fixed = phoneFix(form.values()[PHONE_FIELD]?.[0] || "");
       if (fixed) form.setValues({[PHONE_FIELD]: fixed});
     } catch (error) {}
+  }
+  function writeVisit(values) {
+    // A helper only: a field the widget refuses keeps the empty value clearVisit left, the others and the
+    // request still go.
+    for (const [key, name] of visitFields) {
+      try { form.setValues({[name]: values[key] ?? ""}); } catch (error) {}
+    }
+  }
+  const clearVisit = () => writeVisit({});
+  function fillVisit(choice) {
+    let values = {};
+    try { values = visitValues(choice); } catch (error) {}
+    // The massage is priced later, by agreement: with it ticked the deal gets no sum (the comment keeps the
+    // price of the program).
+    if (massageTicked()) values = {...values, sum: ""};
+    writeVisit(values);
+    return values;
+  }
+  // The checkbox as the form holds it now, so a guest who unticked it counts; unreadable counts as ticked.
+  function massageTicked() {
+    if (!fields.has(MASSAGE_FIELD)) return false;
+    try {
+      return !["", "N", "0", "false"].includes(String(form.values()[MASSAGE_FIELD]?.[0] ?? ""));
+    } catch (error) {
+      return true;
+    }
+  }
+  // A field the widget would neither clear nor fill can still hold an earlier attempt's value, and the request
+  // would put it in the deal: then nothing is sent. An empty field is fine, they are all optional.
+  function visitHeld(values) {
+    const current = form.values();
+    const flat = value => String(value ?? "").replace(/\s/g, "").replace(",", ".");
+    const same = (actual, wanted) => flat(actual) === flat(wanted)
+      || (flat(actual) !== "" && flat(wanted) !== "" && Number(flat(actual)) === Number(flat(wanted)));
+    return visitFields.every(([key, name]) => {
+      const actual = current[name]?.[0] ?? "";
+      return flat(actual) === "" || same(actual, values[key] ?? "");
+    });
   }
   function setComment(choice) {
     const note = [`Желаемый слот: ${choice.start}–${choice.end} (Омск)`, extrasLine() || sumLine(choice), staleLine()].filter(Boolean).join("\n");
@@ -715,7 +826,7 @@ function connectForm(event) {
   }
   // The native widget captures values before this event, then sends its own payload.
   form.subscribe("submit:post:before", () => restoreComment?.());
-  form.subscribe("send:error", () => restoreComment?.());
+  form.subscribe("send:error", () => { restoreComment?.(); clearVisit(); });
   form.subscribe("send:success", () => {
     restoreComment?.();
     // Metrika goal (source tracking, stage 3): only a request Bitrix accepted counts.
@@ -806,7 +917,7 @@ function renderParty(choice) {
   }
 }
 function drawParty(choice) {
-  const chosen = party(), tariff = tariffOf();
+  const chosen = party(), range = rangeOf();
   document.getElementById("price-box").hidden = !chosen;
   if (!chosen) return;
   // Live regions: written only when the text changes, not on every timed refresh.
@@ -814,11 +925,11 @@ function drawParty(choice) {
     const el = document.getElementById(id);
     if (el.textContent !== text) el.textContent = text;
   };
-  document.getElementById("party-guests").hidden = !tariff;
-  if (tariff) {
+  document.getElementById("party-guests").hidden = !range;
+  if (range) {
     write("pg-n", partyText(chosen.guests));
-    fewer.setAttribute("aria-disabled", String(chosen.guests === tariff.from));
-    more.setAttribute("aria-disabled", String(chosen.guests === tariff.to));
+    fewer.setAttribute("aria-disabled", String(chosen.guests === range.from));
+    more.setAttribute("aria-disabled", String(chosen.guests === range.to));
   }
   const [full, morn, eve] = ["full", "morn", "eve"].map(rate => priceOf(programSelect.value, chosen.guests, rate));
   const sum = choice ? priceAt(choice.start) : full;
@@ -828,8 +939,7 @@ function drawParty(choice) {
   document.getElementById("price-weekdays").hidden = Boolean(choice) || isJourney();
 }
 function changeGuests(step) {
-  const {from, to} = tariffOf();
-  companyGuests = Math.min(Math.max(party().guests + step, from), to);
+  companyGuests = clamp(party().guests + step, rangeOf());
   refresh();
 }
 
@@ -838,7 +948,7 @@ function refresh() {
   if (selected && state(new Date(selected + "T00:00:00Z"), now) === "past") selected = null;
   const choice = activeChoice(now);
   if (!choice) selectedStart = null;
-  const starts = selected && program ? startsOf(selected, program.duration, now) : [];
+  const starts = selected && program ? startsOf(selected, lengthOf(), now) : [];
   render(now);
   syncForm(choice);
   renderOptions();
@@ -866,10 +976,10 @@ function refresh() {
     el.type = "button"; el.dataset.start = start;
     el.className = "slot" + (chosen ? " sel" : "");
     el.setAttribute("aria-pressed", String(chosen));
-    const end = clock(minutes(start) + program.duration), price = priceAt(start);
+    const end = clock(minutes(start) + lengthOf()), price = priceAt(start);
     el.innerHTML = `<span class="slot-name">${halfOfDay(start)}</span><span class="slot-time">${start}</span><small>до ${end}${price === null ? "" : ` · <b>${money(price)}</b>`}</small>`;
     el.onclick = () => {
-      if (startsOf(selected, program.duration, Date.now()).includes(start)) { selectedStart = minutes(start); lost = false; }
+      if (startsOf(selected, lengthOf(), Date.now()).includes(start)) { selectedStart = minutes(start); lost = false; }
       refresh();
     };
     panel.appendChild(el);
@@ -1060,9 +1170,14 @@ def render(busy: dict, today: date, updated: datetime, *, read_started: int | No
                "companies": {**COMPANY_PROGRAMS, **{slug: "journey-4-8" for slug in JOURNEY_PROGRAMS}},
                "massage": MASSAGE_PROGRAMS, "season": HOLIDAY_SEASON, "yearly": HOLIDAYS_YEARLY,
                "moved": HOLIDAYS_MOVED}
+    company = {"programs": list(COMPANY_PROGRAMS), "from": COMPANY_GUESTS[0], "to": COMPANY_GUESTS[1],
+               "minutes": COMPANY_MINUTES, "start": COMPANY_START_GUESTS}
     script = (SCRIPT.replace("__PROGRAMS__", json.dumps(PROGRAMS, ensure_ascii=False))
               .replace("__OPTIONS__", json.dumps(OPTIONS)).replace("__PRICING__", json.dumps(pricing))
               .replace("__JOURNEYS__", json.dumps(JOURNEY_PROGRAMS))
+              .replace("__COMPANY__", json.dumps(company))
+              .replace("__REDIRECTS__", json.dumps(PROGRAM_REDIRECTS))
+              .replace("__FIXED_GUESTS__", json.dumps(FIXED_GUESTS))
               .replace("__FIXED_FULL__", json.dumps({str(d): len(fixed_starts([], d)) for d in DURATIONS}))
               .replace("__EVENING__", SLOTS[1][2])
               .replace("__FORM_ID__", str(FORM_ID)).replace("__FORM_SEC__", FORM_SEC)
