@@ -444,7 +444,8 @@ const MASSAGE_FIELD = "DEAL_UF_CRM_ADD_MASSAGE";
 const VISIT_FIELDS = {
   hours: "DEAL_UF_CRM_VISIT_HOURS",     // «Длительность, часов»: "6", "2.5"
   guests: "DEAL_UF_CRM_1790612208228",  // «Количество гостей», a string: "7", "до 4", "2"
-  sum: "DEAL_OPPORTUNITY",              // deal sum in rubles, if the form offers it: "60000"
+  sum: "DEAL_UF_CRM_SITE_SUM",          // «Сумма с сайта», rubles: "60000"; a robot on «Новое обращение» copies it
+                                        // into the deal sum (the form itself resets the deal sum to 0 without products)
 };
 // Guests of the programs for a fixed number of people (couples, one guest): for «Количество гостей» only.
 const FIXED_GUESTS = __FIXED_GUESTS__;
