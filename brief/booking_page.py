@@ -40,12 +40,12 @@ PROGRAMS = (
     ("odin-ves-vecher", "179", "Для одного — Роскошь тишины · 5 ч", 300, 35_000),
     # Companies (owner, 11.12.2026): one program per audience and kind of steam, 3–14 guests each. The minutes are
     # those of 4 guests, the company the page starts with; the visit length follows the guests (COMPANY_MINUTES).
-    ("druzhny-par", "181", "Смешанная — Дружный пар · общий пар, 3–14 гостей", 300, 30_000),
-    ("blizkiy-krug", "183", "Смешанная — Близкий круг · пар для каждого, 3–14 гостей", 300, 40_000),
-    ("muzhskaya-zakalka", "191", "Мужская — Мужская закалка · общий пар, 3–14 гостей", 300, 30_000),
-    ("sila-ognya", "197", "Мужская — Сила огня · пар для каждого, 3–14 гостей", 300, 40_000),
-    ("deviche-teplo", "201", "Женская — Девичье тепло · общий пар, 3–14 гостей", 300, 30_000),
-    ("zhenskaya-stihiya", "203", "Женская — Женская стихия · пар для каждого, 3–14 гостей", 300, 40_000),
+    ("druzhny-par", "181", "Смешанная — Дружный пар · общий пар, 3–14 гостей", 240, 30_000),
+    ("blizkiy-krug", "183", "Смешанная — Близкий круг · пар для каждого, 3–14 гостей", 240, 40_000),
+    ("muzhskaya-zakalka", "191", "Мужская — Мужская закалка · общий пар, 3–14 гостей", 240, 30_000),
+    ("sila-ognya", "197", "Мужская — Сила огня · пар для каждого, 3–14 гостей", 240, 40_000),
+    ("deviche-teplo", "201", "Женская — Девичье тепло · общий пар, 3–14 гостей", 240, 30_000),
+    ("zhenskaya-stihiya", "203", "Женская — Женская стихия · пар для каждого, 3–14 гостей", 240, 40_000),
     ("olga-serdce", "349", "С Ольгой Кузнецовой — Сердце женского круга · 4–7 гостий · 5 ч", 300, 30_000),
     ("olga-sila", "351", "С Ольгой Кузнецовой — Сила природы. Сила Женщины · 4–7 гостий · 5 ч", 300, 32_000),
     ("olga-uhod", "353", "С Ольгой Кузнецовой — Натуральный уход за телом · 4–7 гостий · 5 ч", 300, 33_000),
@@ -86,9 +86,9 @@ COMPANY_TARIFFS = {
     "each-3-4": {"kind": "each", "from": 3, "to": 4, "incl": 4, "full": 40_000, "morn": 34_000, "eve": 36_000,
                  "step": 0},
     "each-5-8": {"kind": "each", "from": 5, "to": 8, "incl": 5, "full": 50_000, "morn": 42_500, "eve": 45_000,
-                 "step": 7_500},
+                 "step": 5_000, "extraFrom": 6, "extra": 5_000},
     "each-9-14": {"kind": "each", "from": 9, "to": 14, "incl": 9, "full": 80_000, "morn": 68_000, "eve": 72_000,
-                  "step": 7_500},
+                  "step": 5_000, "extraFrom": 13, "extra": 5_000},
 }
 # Kind of steam of each company program: the tariff is the one of that kind for the number of guests (kpTariffKey).
 COMPANY_PROGRAMS = {
@@ -99,8 +99,13 @@ COMPANY_GUESTS = (3, 14)  # from–to, every company program
 # Guests an address of a kept company program starts with when it has no &guests= (others: 4): «Сила огня» was the
 # group of 9–14 before the merge, so its old links keep meaning 9.
 COMPANY_START_GUESTS = {"sila-ognya": 9}
-# Visit length by guests, the same for both kinds of steam (owner, 11.12.2026): (up to N guests, minutes).
-COMPANY_MINUTES = ((4, 300), (8, 360), (14, 420))
+# Visit date in Omsk, not the date of the booking. Each pair is (guest limit, minutes).
+COMPANY_CUTOVER = "2027-01-01"
+LEGACY_MINUTES = ((4, 300), (8, 360), (14, 420))
+COMPANY_MINUTES = {
+    "common": ((6, 240), (8, 300), (14, 360)),
+    "each": ((4, 240), (8, 300), (14, 360)),
+}
 # Addresses of the company programs merged on 11.12.2026 (site links, ads, chats): old slug -> (program, guests
 # preselected when the address has no &guests=, the lower bound of the old program).
 PROGRAM_REDIRECTS = {
@@ -218,7 +223,9 @@ def fixed_starts(busy: list[tuple[int, int]], duration: int) -> list[str]:
     return [_clock(start) for start in starts]
 
 
-DURATIONS = sorted({duration for _, _, _, duration, _ in PROGRAMS} | {minutes for _, minutes in COMPANY_MINUTES})
+# Keep the 420-minute feed for December visits and the previous calendar client.
+DURATIONS = sorted({duration for _, _, _, duration, _ in PROGRAMS}
+                   | {m for steps in (*COMPANY_MINUTES.values(), LEGACY_MINUTES) for _, m in steps})
 
 
 def availability(busy: dict[str, list[list[str]]], today: date) -> dict[str, dict]:
@@ -346,11 +353,12 @@ BODY = """
         </fieldset>
         <p id="price-line" aria-live="polite"></p>
         <p class="note" id="price-weekdays"></p>
+        <p class="note" id="company-period" hidden></p>
       </div>
       <p class="note" id="program-help">Утром программы начинаются в 10:00, короткие на 2,5 часа — ещё и в 11:00.
         Вечером начало можно выбрать: в 15:00, 16:00, 17:00 или 18:00 — так, чтобы программа завершилась к 22:00.
         Между визитами мы оставляем час на уборку, поэтому после длинной утренней программы вечер начинается позже.</p>
-      <p class="note" id="weekday-note">В будни (пн–чт и утро пятницы) программы дешевле: утром примерно на 15%, вечером на 10%.
+      <p class="note" id="weekday-note">В будни (пн–чт и утро пятницы) программы дешевле. Скидка зависит от программы и числа гостей.
         В праздничные дни — с 20 декабря по 10 января, а также в официальные праздники и перенесённые выходные —
         полная цена, без скидок.
         Цена для выбранного времени — на кнопках начала; итоговую сумму подтвердит администратор.</p>
@@ -397,9 +405,10 @@ BODY = """
 SCRIPT = r"""
 // Availability and read stamps come from #zapis-data (plan 3.3.1); the page re-downloads
 // itself to stay fresh (plan 3.3.2). All freshness math uses the server's clock.
-// The hosting rebuilds at :05 and :35 (owner decision 2026-11-28): data is normally up to 30 min old,
-// so the timer starts asking for a newer copy only at 31 min, and the notice waits for a missed build.
-const REFRESH_AFTER = 1860, STALE_AFTER = 4500, FETCH_TIMEOUT = 8;  // seconds
+// The hosting rebuilds every 10 minutes (:05, :15, :25, :35, :45, :55; owner decision 2026-12-28):
+// data is normally up to 10 min old, so the timer starts asking for a newer copy at 11 min,
+// and the stale notice waits for missed builds.
+const REFRESH_AFTER = 660, STALE_AFTER = 4500, FETCH_TIMEOUT = 8;  // seconds
 const LOST_TEXT = "Это время только что заняли. Выберите другое.";
 const PAGE_DATA = JSON.parse(document.getElementById("zapis-data").textContent);
 let TODAY = PAGE_DATA.today, DAYS = PAGE_DATA.days;
@@ -419,7 +428,8 @@ const isJourney = () => JOURNEYS.includes(programSelect.value);
 // Company programs: guests from–to and the visit length by guests ([up to N guests, minutes]). Not price data:
 // the calendar follows the guests whatever is wrong with the prices.
 const COMPANY = __COMPANY__;
-const isCompany = () => COMPANY.programs.includes(programSelect.value);
+const isCompany = () => Object.prototype.hasOwnProperty.call(COMPANY.programs, programSelect.value);
+const beforeCutover = day => Boolean(day && day < COMPANY.cutover);
 // Addresses of the merged company programs: old slug -> [program, guests when the address has none].
 const REDIRECTS = new Map(Object.entries(__REDIRECTS__));
 // Number of starts on an empty day by duration.
@@ -444,8 +454,8 @@ const MASSAGE_FIELD = "DEAL_UF_CRM_ADD_MASSAGE";
 const VISIT_FIELDS = {
   hours: "DEAL_UF_CRM_VISIT_HOURS",     // «Длительность, часов»: "6", "2.5"
   guests: "DEAL_UF_CRM_1790612208228",  // «Количество гостей», a string: "7", "до 4", "2"
-  sum: "DEAL_UF_CRM_SITE_SUM",          // «Сумма с сайта», rubles: "60000"; a robot on «Новое обращение» copies it
-                                        // into the deal sum (the form itself resets the deal sum to 0 without products)
+  sum: "DEAL_UF_CRM_SITE_SUM",          // «Сумма с сайта», rubles: "60000"; a robot on «Новое обращение» adds the product
+                                        // «Почасовая аренда дома» at this price (the form resets the deal sum to 0 without products)
 };
 // Guests of the programs for a fixed number of people (couples, one guest): for «Количество гостей» only.
 const FIXED_GUESTS = __FIXED_GUESTS__;
@@ -481,10 +491,12 @@ function tariffOf(slug = programSelect.value, count = companyGuests) {
 // Guests from–to of the current program: a company's from COMPANY, a journey's from its tariff; null otherwise.
 const rangeOf = () => isCompany() ? COMPANY : tariffOf();
 // Visit length of the current program in minutes (undefined without one); a company's follows its guests.
-function lengthOf() {
+function lengthOf(day = selected) {
   if (!isCompany()) return currentProgram()?.duration;
   const count = clamp(companyGuests, COMPANY);
-  return COMPANY.minutes.find(([upTo]) => count <= upTo)[1];
+  const kind = COMPANY.programs[programSelect.value];
+  const steps = beforeCutover(day) ? COMPANY.legacyMinutes : COMPANY.minutes[kind];
+  return steps.find(([upTo]) => count <= upTo)[1];
 }
 // The choice made on the site (olga.html) comes in the address; anything unexpected means the default.
 let guests = 4, tub = false, dinner = false;
@@ -541,10 +553,15 @@ function rateOf(day, start) {
   return morning ? "morn" : "eve";
 }
 // null: a program with options (its sum is in extras()) or an unknown one.
-function priceOf(slug, guests, rate) {
+function priceOf(slug, guests, rate, day = selected) {
   if (!PROGRAMS.has(slug) || OPTIONS[slug]) return null;
   const tariff = tariffOf(slug, guests);
-  if (tariff) return tariff[rate] + tariff.step * Math.max(0, guests - tariff.incl);
+  if (tariff) {
+    // Weekday discounts apply to the base; charge each threshold supplement only once.
+    const extraGuests = Math.max(0, guests - tariff.incl);
+    if (beforeCutover(day) && tariff.kind === "each") return tariff[rate] + COMPANY.legacyStep * extraGuests;
+    return tariff[rate] + tariff.step * extraGuests + (guests >= tariff.extraFrom ? tariff.extra : 0);
+  }
   const [morn, eve] = PRICING.weekday[slug];
   return {full: PROGRAMS.get(slug).price, morn, eve}[rate];
 }
@@ -614,7 +631,7 @@ function startsOf(day, duration, now) {
 function state(d, now) {
   const day = iso(d);
   if (!DAYS[day] || localMidnight(day) + 86400000 <= now) return "past";
-  const duration = lengthOf() || SHORTEST, count = startsOf(day, duration, now).length;
+  const duration = lengthOf(day) || SHORTEST, count = startsOf(day, duration, now).length;
   return !count ? "busy" : count === FIXED_FULL[duration] ? "free" : "part";
 }
 let first, lastMonth, view = null, selected = null, selectedStart = null, nativeForm = null;
@@ -932,6 +949,13 @@ function drawParty(choice) {
     fewer.setAttribute("aria-disabled", String(chosen.guests === range.from));
     more.setAttribute("aria-disabled", String(chosen.guests === range.to));
   }
+  const period = document.getElementById("company-period");
+  period.hidden = !isCompany();
+  if (isCompany()) {
+    const hours = lengthOf() / 60;
+    const prefix = !selected && beforeCutover(TODAY) ? "Для визитов с 1 января 2027 года. " : "";
+    write("company-period", prefix + "Длительность — " + hours + (hours === 4 ? " часа." : " часов."));
+  }
   const [full, morn, eve] = ["full", "morn", "eve"].map(rate => priceOf(programSelect.value, chosen.guests, rate));
   const sum = choice ? priceAt(choice.start) : full;
   if (![sum, morn, eve].every(Number.isFinite)) throw new Error("no price");
@@ -1171,8 +1195,9 @@ def render(busy: dict, today: date, updated: datetime, *, read_started: int | No
                "companies": {**COMPANY_PROGRAMS, **{slug: "journey-4-8" for slug in JOURNEY_PROGRAMS}},
                "massage": MASSAGE_PROGRAMS, "season": HOLIDAY_SEASON, "yearly": HOLIDAYS_YEARLY,
                "moved": HOLIDAYS_MOVED}
-    company = {"programs": list(COMPANY_PROGRAMS), "from": COMPANY_GUESTS[0], "to": COMPANY_GUESTS[1],
-               "minutes": COMPANY_MINUTES, "start": COMPANY_START_GUESTS}
+    company = {"programs": COMPANY_PROGRAMS, "from": COMPANY_GUESTS[0], "to": COMPANY_GUESTS[1],
+               "minutes": COMPANY_MINUTES, "start": COMPANY_START_GUESTS, "cutover": COMPANY_CUTOVER,
+               "legacyMinutes": LEGACY_MINUTES, "legacyStep": 7_500}
     script = (SCRIPT.replace("__PROGRAMS__", json.dumps(PROGRAMS, ensure_ascii=False))
               .replace("__OPTIONS__", json.dumps(OPTIONS)).replace("__PRICING__", json.dumps(pricing))
               .replace("__JOURNEYS__", json.dumps(JOURNEY_PROGRAMS))
