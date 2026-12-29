@@ -112,7 +112,17 @@ VISIT_SELECT = ["ID", "TITLE", "CONTACT_ID", "STAGE_ID", "STAGE_SEMANTIC_ID", "C
                 F_VISIT, F_HOURS, F_PREPAID, F_SURCHARGE, F_PREPAY_METHOD, F_SURCHARGE_METHOD]
 # The public booking calendar needs only when a visit is and whether the deal is lost:
 # no names, contacts or money ever reach the hosting that builds it.
-SLOT_SELECT = ["ID", "STAGE_ID", "STAGE_SEMANTIC_ID", F_VISIT, F_HOURS]
+SLOT_SELECT = ["ID", "STAGE_ID", "STAGE_SEMANTIC_ID", "CATEGORY_ID", F_VISIT, F_HOURS]
+# Deal funnels that are not banya visits or requests: 5 «Ольга: ароматы» (free oil consultations
+# passed to the partner host). Never a visit, a busy slot, an earlier visit or a site-request alert.
+NOT_BANYA_CATEGORIES = frozenset({"5"})
+
+
+def banya_deal(row: dict) -> bool:
+    """False for a deal of a non-banya funnel; a deal without CATEGORY_ID is the main funnel."""
+    return str(row.get("CATEGORY_ID") or "0") not in NOT_BANYA_CATEGORIES
+
+
 NO_TIME = "время не указано"
 
 # Par-masters and their pay per visit (docs/plans/2026-11-29-master-pay-reports.md). The same rules
@@ -193,7 +203,7 @@ def visit_time(start: datetime, end: datetime | None, timed: bool) -> str:
 
 
 def visits(call: Call, first: date, last: date, select: list[str] = VISIT_SELECT) -> list[dict]:
-    """Visits on Omsk days [first, last): deals of any funnel that are not lost, by «Время записи».
+    """Visits on Omsk days [first, last): deals of banya funnels that are not lost, by «Время записи».
 
     The deal is the only place a visit is entered; Bitrix online booking is not read.
     """
@@ -203,7 +213,7 @@ def visits(call: Call, first: date, last: date, select: list[str] = VISIT_SELECT
     out = []
     for d in deals:
         # The stage code is checked too: a kept prepayment must never block a slot even if a read lacks semantics.
-        if not d.get(F_VISIT) or d.get("STAGE_SEMANTIC_ID") == "F" or \
+        if not d.get(F_VISIT) or d.get("STAGE_SEMANTIC_ID") == "F" or not banya_deal(d) or \
                 str(d.get("STAGE_ID") or "").split(":")[-1] == KEPT_PREPAY_STAGE:
             continue
         start = datetime.fromisoformat(d[F_VISIT]).astimezone(OMSK)
